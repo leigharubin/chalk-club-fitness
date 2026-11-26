@@ -6,7 +6,7 @@ export const INITIAL_PROFILES: Record<ProfileId, ProfileSettings> = {
     name: 'Leighton',
     tagline: 'Off-Season Strength · Golf Speed & Flexibility',
     goalSummary:
-      'Build heavy off-season strength, explosive rotational clubhead speed, thoracic/hip mobility, and weighted functional abs — with lighter cardio.',
+      'Build heavy off-season strength on Chalk’s Atlantis benches, racks & plate-loaded machines, boost golf clubhead speed & thoracic/hip mobility, and train weighted functional abs — with lighter cardio.',
     experienceLabel: 'Experienced Lifter (10+ yrs)',
     idealMinutes: 60,
     soreSpotsNote: 'Prioritize thoracic spine mobility, shoulder health & hip rotation for golf longevity.',
@@ -18,7 +18,7 @@ export const INITIAL_PROFILES: Record<ProfileId, ProfileSettings> = {
     name: 'Kini',
     tagline: 'Lean Strength · Sculpted Core · Steady Runner',
     goalSummary:
-      'Build lean strength in glutes, legs & upper body, tone with weighted & functional abs, enjoy DB/bodyweight cross-training, steady cardio, and 1 easy 30–60 min run.',
+      'Build lean strength in glutes, legs & upper body using Chalk’s GPI dumbbells, Smith machine, 45° back extension & Hoist ab crunch, enjoy DB/bodyweight circuits, steady cardio, and 1 easy 30–60 min run.',
     experienceLabel: 'Intermediate · Half Marathon Finisher (9:45/mi)',
     idealMinutes: 50,
     soreSpotsNote: 'Keep runs purely easy & steady (10:15–10:45/mi) and circuits dumbbell/bodyweight focused.',
@@ -34,11 +34,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'leighton',
     dayNumber: 1,
     title: 'Upper Heavy Strength & Golf Core',
-    subtitle: 'Heavy Pressing · Back Posture · Golf Chops · Weighted Abs',
+    subtitle: 'Atlantis Bench · T-Bar Row · Plate-Loaded High Row · Hoist Abs',
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'Anchor your off-season upper-body strength on Chalk’s lifting floor, then finish with explosive high-to-low golf chops and heavy weighted cable crunches.',
+      'Anchor your off-season upper-body strength on Chalk’s new Apr 2025 matte-black Atlantis benches and plate-loaded row/pulldown machines, finishing with golf chops and the Hoist ROC-IT Ab Crunch.',
     warmup: [
       {
         title: 'Open-Book Thoracic Rotations',
@@ -46,12 +46,12 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         cue: 'Lie on your side on a mat, knees stacked at 90°, and sweep your top arm open across to the floor to unlock your golf backswing.',
       },
       {
-        title: 'Band / Cable Shoulder Dislocates & Pull-Aparts',
+        title: 'Resistance Band Shoulder Pull-Aparts',
         duration: '2 min (15 reps)',
-        cue: 'Light tension—warm up rotator cuffs and squeeze shoulder blades together smoothly.',
+        cue: 'Grab a band from the functional studio—warm up rotator cuffs and squeeze shoulder blades together smoothly.',
       },
       {
-        title: '2 Progressive Bench Warm-Up Sets',
+        title: '2 Progressive Atlantis Bench Warm-Up Sets',
         duration: '2 min',
         cue: 'Empty bar × 10 reps, then ~115 lbs × 5 crisp reps before loading working weight.',
       },
@@ -66,12 +66,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Primary',
       },
       {
-        exerciseId: 'seated-cable-row',
+        exerciseId: 'chest-supported-tbar-row',
         sets: 4,
         repsLabel: '8–10',
         targetReps: 10,
         restSeconds: 90,
         tag: 'Primary',
+        coachNote: {
+          leighton: 'Chest pad locks your spine in place—go heavy on Chalk’s matte-black T-Bar Row with zero lower-back fatigue!',
+        },
       },
       {
         exerciseId: 'incline-db-press',
@@ -82,12 +85,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Accessory',
       },
       {
-        exerciseId: 'single-arm-lat-pulldown',
+        exerciseId: 'plate-loaded-high-row',
         sets: 3,
-        repsLabel: '10 each',
+        repsLabel: '10',
         targetReps: 10,
-        restSeconds: 60,
+        restSeconds: 75,
         tag: 'Golf Power',
+        coachNote: {
+          leighton: 'Try alternating arms or pulling smoothly together along Chalk’s brick window wall for symmetrical lat power.',
+        },
       },
       {
         exerciseId: 'cable-golf-chops',
@@ -101,7 +107,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         },
       },
       {
-        exerciseId: 'weighted-cable-crunch',
+        exerciseId: 'hoist-ab-crunch',
         sets: 3,
         repsLabel: '12–15',
         targetReps: 15,
@@ -119,14 +125,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     ],
     cooldown: [
       {
-        title: 'Doorway / Power Rack Chest & Shoulder Opener',
+        title: 'Power Rack Chest & Shoulder Opener',
         duration: '60 sec each side',
         cue: 'Rest forearm against a rack upright and gently rotate away to open tight pecs.',
       },
       {
         title: 'Child’s Pose Lat Reach (Left & Right)',
         duration: '90 sec',
-        cue: 'Walk both hands to one side on the mat and breathe deep into your ribcage and lats.',
+        cue: 'Walk both hands to one side on a mat and breathe deep into your ribcage and lats.',
       },
     ],
   },
@@ -135,11 +141,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'leighton',
     dayNumber: 2,
     title: 'Lower Strength, Hip Drive & Anti-Rotation Abs',
-    subtitle: 'Squats · RDLs · Single-Leg Posting · Pallof & Lower Abs',
+    subtitle: 'Power Cage Squats · RDLs · 45° Back Ext · Pallof & VKR Abs',
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'Build ground-reaction power for longer golf drives with heavy squats, posterior-chain hinge work, single-leg stability, and functional anti-rotation & lower abs.',
+      'Build ground-reaction force for longer golf drives with squats, RDLs, single-leg split squats, weighted Star Trac 45° Back Extensions for posterior golf armor, and Captain’s Chair VKR lower abs.',
     warmup: [
       {
         title: '90/90 Hip Switches',
@@ -154,7 +160,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
       {
         title: '2 Progressive Squat Warm-Up Sets',
         duration: '2 min',
-        cue: 'Bodyweight squats × 10, then 135 lbs × 5 crisp reps to groove depth.',
+        cue: 'Bodyweight squats × 10, then 135 lbs × 5 crisp reps inside the power cage.',
       },
     ],
     exercises: [
@@ -183,12 +189,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Golf Power',
       },
       {
-        exerciseId: 'seated-leg-curl',
+        exerciseId: 'back-extension-45',
         sets: 3,
-        repsLabel: '10–12',
+        repsLabel: '12',
         targetReps: 12,
         restSeconds: 60,
-        tag: 'Accessory',
+        tag: 'Golf Power',
+        coachNote: {
+          leighton: 'Hug a 25–45 lb GPI plate on Chalk’s Star Trac 45° bench—incredible glute & lower-back armor for golf.',
+        },
       },
       {
         exerciseId: 'cable-pallof-press',
@@ -206,7 +215,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 60,
         tag: 'Functional Core',
         coachNote: {
-          leighton: 'Go straight-leg raises for extra lower-ab challenge, keeping zero swing.',
+          leighton: 'Use Chalk’s Captain’s Chair VKR across the L1 stairwell (or the pull-up rig)—go straight-leg raises for extra burn.',
         },
       },
     ],
@@ -217,7 +226,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         cue: 'Cross ankle over opposite knee on a mat and gently pull thigh in to unlock tight hips.',
       },
       {
-        title: 'Half-Kneeling Couch / Hip Flexor Stretch',
+        title: 'Half-Kneeling Hip Flexor Stretch',
         duration: '60 sec each side',
         cue: 'Tuck your tailbone under and squeeze the back glute—no need to lean far forward.',
       },
@@ -228,16 +237,16 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'leighton',
     dayNumber: 3,
     title: 'Golf Speed, Mobility & DB Cross-Training',
-    subtitle: 'Rotational Power · Hip Mobility · DB Circuit · Weighted Core',
+    subtitle: 'Med Ball Power · Hip Mobility · DB Circuit · Weighted Core',
     focusTag: 'Golf & Power',
     estimatedMinutes: 55,
     summary:
-      'Athletic dumbbell & cable cross-training (zero heavy sleds or bikes) engineered to raise clubhead speed, unlock lateral hip mobility, and forge functional core strength.',
+      'Explosive rotational power using Chalk’s studio medicine balls & cables paired with a dumbbell/bodyweight cross-training circuit (zero heavy sleds or assault bikes) and heavy weighted core.',
     warmup: [
       {
         title: 'Cat-Cow + Thread the Needle',
         duration: '2 min',
-        cue: 'Mobilize upper back and shoulders before rotational speed work.',
+        cue: 'Mobilize upper back and shoulders before explosive rotational speed work.',
       },
       {
         title: 'Lateral Lunge to Reach',
@@ -252,14 +261,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     ],
     exercises: [
       {
-        exerciseId: 'low-to-high-cable-lift',
+        exerciseId: 'med-ball-rotational-slam',
         sets: 4,
         repsLabel: '8 each',
         targetReps: 8,
         restSeconds: 60,
         tag: 'Golf Power',
         coachNote: {
-          leighton: 'Fast, crisp intent on the upward drive—think clearing your lead hip through impact.',
+          leighton: 'Max speed intent on Chalk’s studio med balls—fire your hips first, then whip the ball through!',
         },
       },
       {
@@ -321,11 +330,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'leighton',
     dayNumber: 4,
     title: 'Full-Body Off-Season Power & Core',
-    subtitle: 'Heavy Deadlifts · Standing Press · Athletic Cable Work · Abs',
+    subtitle: 'Deadlifts Zone · Standing Press · Cable Power · Decline Abs',
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'High-output full-body off-season strength session anchored by deadlifts, overhead pressing, split-stance cable chest presses, and deep functional core work.',
+      'High-output full-body off-season strength session in Chalk’s signed Deadlifts zone, followed by overhead pressing, split-stance cable chest presses, explosive rotational lifts, and Decline Bench weighted abs.',
     warmup: [
       {
         title: 'Glute Bridges + Inchworms',
@@ -333,14 +342,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         cue: '12 slow glute bridges + 5 walking inchworms to wake up hamstrings and core.',
       },
       {
-        title: 'Thoracic Foam Roll / Floor Extensions',
+        title: 'Thoracic Extensions on Mat',
         duration: '2 min',
         cue: 'Open upper back before overhead pressing.',
       },
       {
         title: '2 Progressive Deadlift Warm-Up Sets',
         duration: '2 min',
-        cue: '135 lbs × 6, then 185 lbs × 4 fast, crisp pulls.',
+        cue: '135 lbs × 6, then 185 lbs × 4 fast, crisp pulls with colored bumper plates.',
       },
     ],
     exercises: [
@@ -377,7 +386,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Accessory',
       },
       {
-        exerciseId: 'cable-golf-chops',
+        exerciseId: 'low-to-high-cable-lift',
         sets: 3,
         repsLabel: '10 each',
         targetReps: 10,
@@ -385,12 +394,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Golf Power',
       },
       {
-        exerciseId: 'weighted-dead-bugs',
+        exerciseId: 'decline-weighted-crunch',
         sets: 3,
-        repsLabel: '12 total',
-        targetReps: 12,
-        restSeconds: 45,
+        repsLabel: '12–15',
+        targetReps: 15,
+        restSeconds: 60,
         tag: 'Weighted Abs',
+        coachNote: {
+          leighton: 'Barbell room Decline Ab Bench—hug a 25 lb plate and add a controlled rotational twist on each rep!',
+        },
       },
     ],
     cooldown: [
@@ -415,7 +427,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cardio & Run',
     estimatedMinutes: 40,
     summary:
-      'Your single weekly running day—purely easy and steady (no intervals) to keep your aerobic engine sharp and 18-hole walking stamina effortless without draining your heavy lifting.',
+      'Your single weekly running day—purely easy and steady on Chalk’s Matrix / TRUE Z9 window treadmills (or outdoors) to build heart health and 18-hole stamina without draining heavy lifting.',
     warmup: [
       {
         title: 'Brisk 3-Min Walk + Leg Swings',
@@ -477,11 +489,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'kini',
     dayNumber: 1,
     title: 'Lower Body Strength, Glutes & Weighted Abs',
-    subtitle: 'Hip Thrusts · Split Squats · RDLs · Weighted Cable Crunches',
+    subtitle: 'Smith Hip Thrust · Split Squats · RDLs · 45° Glute Ext · Hoist Abs',
     focusTag: 'Strength',
     estimatedMinutes: 50,
     summary:
-      'Sculpt strong glutes and legs calibrated directly to your working weights (15–17.5 lb Split Squats, 25–30 lb DB RDLs), finishing with weighted cable crunches for crisp ab tone.',
+      'Sculpt strong glutes & legs using Chalk’s counterbalanced Smith machine, GPI half-increment dumbbells (15–17.5 lb Split Squats, 25–30 lb RDLs), Star Trac 45° Back Extension, and Hoist ROC-IT Ab Crunch.',
     warmup: [
       {
         title: 'Bodyweight Glute Bridges',
@@ -501,12 +513,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     ],
     exercises: [
       {
-        exerciseId: 'hip-thrust',
+        exerciseId: 'smith-hip-thrust',
         sets: 3,
         repsLabel: '10–12',
         targetReps: 12,
         restSeconds: 90,
         tag: 'Primary',
+        coachNote: {
+          kini: 'Chalk’s angled Smith machine makes hip thrust setup super quick—tap Swap if someone’s using it!',
+        },
       },
       {
         exerciseId: 'db-bulgarian-split-squat',
@@ -516,7 +531,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Calibrated to 15–17.5 lbs each hand—slight forward lean loads your glute cleanly.',
+          kini: 'Calibrated to 15–17.5 lbs on Chalk’s GPI rack—slight forward lean loads your glute cleanly.',
         },
       },
       {
@@ -531,12 +546,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         },
       },
       {
-        exerciseId: 'seated-leg-curl',
+        exerciseId: 'back-extension-45',
         sets: 3,
         repsLabel: '12',
         targetReps: 12,
         restSeconds: 60,
         tag: 'Accessory',
+        coachNote: {
+          kini: 'Star Trac 45° bench—turn toes out slightly, round upper back gently, and squeeze glutes hard!',
+        },
       },
       {
         exerciseId: 'cable-glute-kickback',
@@ -547,14 +565,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Accessory',
       },
       {
-        exerciseId: 'weighted-cable-crunch',
+        exerciseId: 'hoist-ab-crunch',
         sets: 3,
         repsLabel: '12–15',
         targetReps: 15,
         restSeconds: 60,
         tag: 'Weighted Abs',
         coachNote: {
-          kini: 'Curl your ribs down toward your hips without sitting back—amazing for sculpting toned abs!',
+          kini: 'Chalk’s Hoist ROC-IT Ab Crunch—exhale hard and curl your ribcage down for crisp, toned abs!',
         },
       },
     ],
@@ -576,11 +594,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'kini',
     dayNumber: 2,
     title: 'Upper Body Strength, Posture & Lower Abs',
-    subtitle: 'DB Chest Press · Lat Pulldown · Shoulder Press · Hanging Abs',
+    subtitle: 'DB Press · Lat Pulldown · Shoulder Press · Cybex Rear Delt · VKR Abs',
     focusTag: 'Strength',
     estimatedMinutes: 50,
     summary:
-      'Balanced upper-body strength calibrated to your 25 lb DB Press, 60 lb Lat Pulldown, and 15–17.5 lb Shoulder Press—plus arm sculptors and functional lower abs.',
+      'Balanced upper-body strength calibrated to your 25 lb DB Press, 60 lb Lat Pulldown, and 15–17.5 lb Shoulder Press—plus Chalk’s Cybex Rear Delt Fly, arm sculptors, and Captain’s Chair VKR lower abs.',
     warmup: [
       {
         title: 'Arm Circles + Wall Angels',
@@ -588,14 +606,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         cue: 'Warm up shoulders and open your upper back posture.',
       },
       {
-        title: 'Scapular Push-Ups / Light Band Pull-Aparts',
+        title: 'Resistance Band Pull-Aparts',
         duration: '2 min (15 reps)',
         cue: 'Wake up the muscles around your shoulder blades before pressing and pulling.',
       },
       {
         title: '1 Light Warm-Up Set of DB Chest Press',
         duration: '1 min',
-        cue: '15 lb dumbbells × 10 smooth reps to groove the motion.',
+        cue: '15 lb GPI dumbbells × 10 smooth reps to groove the motion.',
       },
     ],
     exercises: [
@@ -607,7 +625,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 90,
         tag: 'Primary',
         coachNote: {
-          kini: 'Starting right at your 25 lb dumbbells—controlled 2-second lower!',
+          kini: 'Starting right at your 25 lb GPI dumbbells—controlled 2-second lower!',
         },
       },
       {
@@ -618,7 +636,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Starting at 60 lbs—pull elbows straight down toward your ribs with a proud chest.',
+          kini: 'Starting at 60 lbs on the Cable Jungle or Strive line—pull elbows straight down with a proud chest.',
         },
       },
       {
@@ -641,18 +659,21 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Accessory',
       },
       {
-        exerciseId: 'cable-tricep-pushdown',
-        sets: 3,
+        exerciseId: 'cybex-pec-deck',
+        sets: 2,
         repsLabel: '12–15',
         targetReps: 15,
         restSeconds: 45,
         tag: 'Accessory',
+        coachNote: {
+          kini: 'Face the pad on Chalk’s Cybex machine along the stairwell railing for posture-lifting Rear Delt Flyes!',
+        },
       },
       {
-        exerciseId: 'db-bicep-curls',
-        sets: 2,
-        repsLabel: '12 each',
-        targetReps: 12,
+        exerciseId: 'cable-tricep-pushdown',
+        sets: 3,
+        repsLabel: '12–15',
+        targetReps: 15,
         restSeconds: 45,
         tag: 'Accessory',
       },
@@ -663,6 +684,9 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         targetReps: 12,
         restSeconds: 60,
         tag: 'Functional Core',
+        coachNote: {
+          kini: 'Use Chalk’s Captain’s Chair VKR across the L1 stairwell so your forearms stay supported—pure lower-ab burn!',
+        },
       },
     ],
     cooldown: [
@@ -683,14 +707,14 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'kini',
     dayNumber: 3,
     title: 'DB & Bodyweight Cross-Training + Core Circuit',
-    subtitle: 'Full-Body DB Circuit · Weighted Deep Abs · Optional Easy Cardio',
+    subtitle: 'Full-Body DB Circuit · Weighted Deep Abs · Optional StairMaster',
     focusTag: 'Cross-Training',
     estimatedMinutes: 50,
     summary:
-      'High-energy dumbbell and bodyweight cross-training (no heavy sleds or assault bikes) packed with functional weighted ab toning and an optional 15-min easy cardio cooldown.',
+      'High-energy dumbbell and bodyweight cross-training (no heavy sleds or assault bikes) packed with functional weighted ab toning and an optional 15-min easy StairMaster or Octane Elliptical finish.',
     warmup: [
       {
-        title: 'Jumping Jacks or March-in-Place + Arm Swings',
+        title: 'March-in-Place + Arm Swings',
         duration: '2 min',
         cue: 'Gently raise your heart rate and loosen up shoulders and hips.',
       },
@@ -757,7 +781,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 0,
         tag: 'Steady Cardio',
         coachNote: {
-          kini: 'Optional easy 15-min Stair Climber, Elliptical, or Incline Walk flush to finish!',
+          kini: 'Optional easy 15-min StairMaster StepMill, Octane Elliptical, or L1 Concept2 RowErg flush!',
         },
       },
     ],
@@ -779,11 +803,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'kini',
     dayNumber: 4,
     title: 'Full-Body Sculpt, Obliques & Steady Cardio',
-    subtitle: 'Full-Body Tone · Oblique Woodchops & Carries · 20-Min Cardio',
+    subtitle: '45° Leg Press · Assisted Pull-Up · Oblique Carries · 20-Min Cardio',
     focusTag: 'Cross-Training',
     estimatedMinutes: 55,
     summary:
-      'Total-body strength sculpt hitting legs, chest, back, and waist-cinching weighted obliques, paired with 20 minutes of easy steady Zone-2 cardio on Chalk’s cardio deck.',
+      'Total-body strength sculpt using Chalk’s 45° Leg Press, Incline DB Press, Assisted Pull-Up tower, and waist-cinching weighted obliques—paired with 20 min easy steady cardio on the Cardio Deck.',
     warmup: [
       {
         title: 'Hip Circles + Bodyweight Good Mornings',
@@ -798,12 +822,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     ],
     exercises: [
       {
-        exerciseId: 'db-goblet-squat',
+        exerciseId: 'leg-press-45',
         sets: 3,
         repsLabel: '12',
         targetReps: 12,
-        restSeconds: 60,
+        restSeconds: 75,
         tag: 'Primary',
+        coachNote: {
+          kini: 'Place feet slightly higher on Chalk’s 45° Leg Press sled to emphasize glutes & hamstrings!',
+        },
       },
       {
         exerciseId: 'incline-db-press',
@@ -814,12 +841,15 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Primary',
       },
       {
-        exerciseId: 'single-arm-db-row',
+        exerciseId: 'assisted-pullup-dip',
         sets: 3,
-        repsLabel: '10 each',
+        repsLabel: '8–10',
         targetReps: 10,
-        restSeconds: 60,
+        restSeconds: 75,
         tag: 'Primary',
+        coachNote: {
+          kini: 'Chalk’s Assisted Pull-Up tower—awesome for building toward real pull-ups (or tap Swap for Single-Arm DB Row!).',
+        },
       },
       {
         exerciseId: 'cable-golf-chops',
@@ -879,7 +909,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cardio & Run',
     estimatedMinutes: 50,
     summary:
-      'Your single weekly running day—purely easy, feel-good steady mileage (30 to 60 minutes depending on your schedule) tailored to your 9:45/mi half marathon fitness.',
+      'Your single weekly running day—purely easy, feel-good steady mileage (30 to 60 minutes) on Chalk’s Matrix / TRUE Z9 window treadmills or outdoors (McCarren Park / East River), tailored to your 9:45/mi half marathon.',
     warmup: [
       {
         title: '3-Min Easy Walk + Ankle Mobility',
@@ -941,16 +971,16 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'partner',
     dayNumber: 6,
     title: 'Partner Full-Body Strength & Weighted Abs',
-    subtitle: 'Shared Chalk Stations · Automatic Individual Weights for Both',
+    subtitle: 'Quick-Swap Chalk Pins & GPI Dumbbells · Hoist ROC-IT Abs',
     focusTag: 'Partner',
     estimatedMinutes: 55,
     summary:
-      'Designed for working out side-by-side at Chalk—every station uses easy-to-adjust dumbbells or pin-loaded cables so you can swap turns smoothly without unloading heavy barbells.',
+      'Designed for working out side-by-side at Chalk—every station uses quick pin-loaded stacks (Cable Jungle, Hoist ROC-IT Ab Crunch) or GPI dumbbells so you can take turns smoothly without unloading barbells.',
     warmup: [
       {
         title: 'World’s Greatest Stretch Together',
         duration: '2 min (5 each side)',
-        cue: 'Open hips, thoracic spine, and hamstrings side-by-side on the turf.',
+        cue: 'Open hips, thoracic spine, and hamstrings side-by-side on the mats.',
       },
       {
         title: 'Glute Bridges + Shoulder Circles',
@@ -1000,7 +1030,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         tag: 'Weighted Abs',
       },
       {
-        exerciseId: 'weighted-cable-crunch',
+        exerciseId: 'hoist-ab-crunch',
         sets: 3,
         repsLabel: '12–15',
         targetReps: 15,
@@ -1021,11 +1051,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'partner',
     dayNumber: 7,
     title: 'Partner DB Cross-Training & Functional Core',
-    subtitle: 'Fun Side-by-Side DB Circuit · Weighted Abs · Zero Heavy Sleds',
+    subtitle: 'Fun Side-by-Side GPI Dumbbell Circuit · Weighted Abs · Zero Heavy Sleds',
     focusTag: 'Partner',
     estimatedMinutes: 45,
     summary:
-      'Grab two pairs of dumbbells and a mat! Fast, energizing cross-training rounds where Leighton and Kini each use their own calibrated dumbbells and log sets together.',
+      'Grab two pairs of GPI dumbbells and a mat in Chalk’s functional studio! Fast, energizing cross-training rounds where Leighton and Kini each use their own calibrated dumbbells and log sets together.',
     warmup: [
       {
         title: 'Dynamic March + Bodyweight Squats',

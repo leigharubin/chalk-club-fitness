@@ -205,8 +205,11 @@ export function getRecommendationForExercise(
     };
   }
 
+  const isCounterweight = exercise.id === 'assisted-pullup-dip';
   const completedSets = lastEntry.log.sets.filter((s) => s.completed);
-  const topWeight = Math.max(...completedSets.map((s) => s.weight), baseWeight);
+  const topWeight = isCounterweight
+    ? Math.min(...completedSets.map((s) => s.weight))
+    : Math.max(...completedSets.map((s) => s.weight), baseWeight);
   const avgReps = Math.round(
     completedSets.reduce((sum, s) => sum + s.reps, 0) / Math.max(1, completedSets.length)
   );
@@ -220,31 +223,43 @@ export function getRecommendationForExercise(
   let coachTip = 'Solid groove last time—repeat this weight and own every single rep.';
 
   if (rating === 'too_easy') {
-    nextWeight = roundToGymIncrement(topWeight + inc, inc);
-    progressionLabel = `+${inc} lbs Level Up`;
+    nextWeight = isCounterweight
+      ? Math.max(0, roundToGymIncrement(topWeight - inc, inc))
+      : roundToGymIncrement(topWeight + inc, inc);
+    progressionLabel = isCounterweight ? `-${inc} lbs Assist Level Up` : `+${inc} lbs Level Up`;
     progressionTone = 'up';
-    coachTip = `Last time felt too easy—bumped your target up +${inc} lbs today!`;
+    coachTip = isCounterweight
+      ? `Last time felt too easy—dropped assistance by ${inc} lbs so you lift more of your own bodyweight!`
+      : `Last time felt too easy—bumped your target up +${inc} lbs today!`;
   } else if (rating === 'just_right' && avgReps >= targetReps) {
-    nextWeight = roundToGymIncrement(topWeight + inc, inc);
-    progressionLabel = `+${inc} lbs Progression`;
+    nextWeight = isCounterweight
+      ? Math.max(0, roundToGymIncrement(topWeight - inc, inc))
+      : roundToGymIncrement(topWeight + inc, inc);
+    progressionLabel = isCounterweight ? `-${inc} lbs Assist` : `+${inc} lbs Progression`;
     progressionTone = 'up';
-    coachTip = `Hit all ${targetReps} reps cleanly last time—ready for +${inc} lbs today!`;
+    coachTip = isCounterweight
+      ? `Hit all ${targetReps} reps cleanly—reducing counterweight by ${inc} lbs today!`
+      : `Hit all ${targetReps} reps cleanly last time—ready for +${inc} lbs today!`;
   } else if (rating === 'just_right') {
     nextWeight = topWeight;
     nextReps = Math.min(targetReps, avgReps + 1);
     progressionLabel = '+1 Rep Target';
     progressionTone = 'up';
-    coachTip = `Same weight (${topWeight} lbs), aiming to add +1 rep per set.`;
+    coachTip = `Same setting (${topWeight} lbs), aiming to add +1 rep per set.`;
   } else if (rating === 'tough') {
     nextWeight = topWeight;
     progressionLabel = 'Consolidate Weight';
     progressionTone = 'steady';
-    coachTip = `Felt tough at ${topWeight} lbs last time—keeping weight steady so it feels smoother today.`;
+    coachTip = `Felt tough at ${topWeight} lbs last time—keeping steady so it feels smoother today.`;
   } else if (rating === 'too_heavy') {
-    nextWeight = Math.max(inc, roundToGymIncrement(topWeight - inc, inc));
-    progressionLabel = `-${inc} lbs Reset`;
+    nextWeight = isCounterweight
+      ? roundToGymIncrement(topWeight + inc, inc)
+      : Math.max(inc, roundToGymIncrement(topWeight - inc, inc));
+    progressionLabel = isCounterweight ? `+${inc} lbs Assist` : `-${inc} lbs Reset`;
     progressionTone = 'down';
-    coachTip = `Felt too heavy last time—dialed back ${inc} lbs so your form stays crisp.`;
+    coachTip = isCounterweight
+      ? `Added +${inc} lbs of counterweight so you hit crisp full-range reps.`
+      : `Felt too heavy last time—dialed back ${inc} lbs so your form stays crisp.`;
   }
 
   const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
