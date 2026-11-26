@@ -20,9 +20,9 @@
   --lime: #c8f135;
   --lime-ink: #111505;
   --lime-soft: rgba(200, 241, 53, 0.14);
-  --coral: #ff6b6b;
-  --coral-ink: #1a0606;
-  --coral-soft: rgba(255, 107, 107, 0.16);
+  --coral: #db2777;
+  --coral-ink: #ffffff;
+  --coral-soft: rgba(219, 39, 119, 0.22);
 
   /* Active accent defaults to Leighton */
   --accent: var(--lime);
@@ -59,9 +59,9 @@
   --lime: #5a8f00;
   --lime-ink: #ffffff;
   --lime-soft: rgba(90, 143, 0, 0.12);
-  --coral: #e04444;
+  --coral: #be185d;
   --coral-ink: #ffffff;
-  --coral-soft: rgba(224, 68, 68, 0.12);
+  --coral-soft: rgba(190, 24, 93, 0.14);
 
   --success: #059669;
   --success-soft: rgba(5, 150, 105, 0.12);
