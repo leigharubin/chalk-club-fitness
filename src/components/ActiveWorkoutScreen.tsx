@@ -1,0 +1,1080 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Flame,
+  Info,
+  MapPin,
+  Plus,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  Wind,
+} from 'lucide-react';
+import { EXERCISES } from '../data/exercises';
+import { getTemplateById } from '../data/workouts';
+import {
+  ActiveExerciseState,
+  ActiveSession,
+  CompletedWorkout,
+  DifficultyRating,
+  ProfileId,
+  ProfileSettings,
+} from '../types';
+import {
+  buildPrefilledSets,
+  getAvailableSwaps,
+  getRecommendationForExercise,
+} from '../utils/coach';
+
+interface ActiveWorkoutScreenProps {
+  session: ActiveSession | null;
+  activeProfile: ProfileId;
+  profiles: Record<ProfileId, ProfileSettings>;
+  history: CompletedWorkout[];
+  disabledEquipmentIds: string[];
+  onUpdateSession: (next: ActiveSession) => void;
+  onFinishSession: () => void;
+  onDiscardSession: () => void;
+  onStartRestTimer: (seconds: number, exerciseName: string) => void;
+  onGoToToday: () => void;
+}
+
+const RATING_OPTIONS: { value: DifficultyRating; label: string }[] = [
+  { value: 'too_easy', label: 'Too Easy' },
+  { value: 'just_right', label: 'Just Right' },
+  { value: 'tough', label: 'Tough' },
+  { value: 'too_heavy', label: 'Too Heavy' },
+];
+
+const RUN_LOCATIONS: Array<NonNullable<ActiveSession['runLocation']>> = [
+  'Chalk Treadmill',
+  'McCarren Park / Outdoor',
+  'East River Waterfront',
+];
+
+export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
+  session,
+  activeProfile,
+  profiles,
+  history,
+  disabledEquipmentIds,
+  onUpdateSession,
+  onFinishSession,
+  onDiscardSession,
+  onStartRestTimer,
+  onGoToToday,
+}) => {
+  const [elapsedMinutes, setElapsedMinutes] = useState(0);
+  const [warmupOpen, setWarmupOpen] = useState(true);
+  const [cooldownOpen, setCooldownOpen] = useState(false);
+  const [expandedCoachIds, setExpandedCoachIds] = useState<Record<string, boolean>>({});
+  const [cardProfileMap, setCardProfileMap] = useState<Record<string, ProfileId>>({});
+  const [swapTargetInstanceId, setSwapTargetInstanceId] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    const update = () => {
+      const diffMs = Date.now() - new Date(session.startedAt).getTime();
+      setElapsedMinutes(Math.max(1, Math.round(diffMs / 60000)));
+    };
+    update();
+    const id = window.setInterval(update, 15000);
+    return () => window.clearInterval(id);
+  }, [session]);
+
+  if (!session) {
+    return (
+      <div className="card" style={{ textAlign: 'center', padding: '36px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: 18,
+            background: 'var(--accent-soft)',
+            color: 'var(--accent)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Flame size={28} />
+        </div>
+        <h2 className="section-title" style={{ fontSize: 20 }}>
+          No Workout Running Yet
+        </h2>
+        <p className="small muted" style={{ maxWidth: 300, margin: 0 }}>
+          Head to <strong>Today</strong> to launch your next Chalk Williamsburg workout—solo or in Partner Mode!
+        </p>
+        <button className="btn-primary" style={{ maxWidth: 240, marginTop: 6 }} onClick={onGoToToday}>
+          Pick Today’s Workout
+        </button>
+      </div>
+    );
+  }
+
+  const template = getTemplateById(session.templateId);
+
+  // Calculate overall progress across active participants
+  let totalSets = 0;
+  let completedSets = 0;
+  for (const ex of session.exercises) {
+    for (const p of session.participants) {
+      const sets = ex.setsByProfile[p] || [];
+      totalSets += sets.length;
+      completedSets += sets.filter((s) => s.completed).length;
+    }
+  }
+  const progressPct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
+
+  const togglePartnerMode = () => {
+    const nextIsPartner = !session.isPartnerMode;
+    const nextParticipants: ProfileId[] = nextIsPartner
+      ? session.primaryProfile === 'leighton'
+        ? ['leighton', 'kini']
+        : ['kini', 'leighton']
+      : [session.primaryProfile];
+    onUpdateSession({
+      ...session,
+      isPartnerMode: nextIsPartner,
+      participants: nextParticipants,
+    });
+  };
+
+  const getViewingProfile = (instanceId: string): ProfileId => {
+    if (!session.isPartnerMode) return session.primaryProfile;
+    return cardProfileMap[instanceId] || activeProfile;
+  };
+
+  const updateExercise = (
+    instanceId: string,
+    updater: (ex: ActiveExerciseState) => ActiveExerciseState
+  ) => {
+    onUpdateSession({
+      ...session,
+      exercises: session.exercises.map((e) => (e.instanceId === instanceId ? updater(e) : e)),
+    });
+  };
+
+  const handleSetFieldChange = (
+    instanceId: string,
+    profileId: ProfileId,
+    setId: string,
+    field: 'weight' | 'reps' | 'distanceMiles' | 'paceNote',
+    value: number | string
+  ) => {
+    updateExercise(instanceId, (ex) => ({
+      ...ex,
+      setsByProfile: {
+        ...ex.setsByProfile,
+        [profileId]: ex.setsByProfile[profileId].map((s) =>
+          s.id === setId ? { ...s, [field]: value } : s
+        ),
+      },
+    }));
+  };
+
+  const handleToggleSetComplete = (
+    exState: ActiveExerciseState,
+    profileId: ProfileId,
+    setId: string
+  ) => {
+    const exDef = EXERCISES[exState.exerciseId];
+    const targetSet = exState.setsByProfile[profileId].find((s) => s.id === setId);
+    const becomingComplete = targetSet ? !targetSet.completed : false;
+
+    updateExercise(exState.instanceId, (ex) => ({
+      ...ex,
+      setsByProfile: {
+        ...ex.setsByProfile,
+        [profileId]: ex.setsByProfile[profileId].map((s) =>
+          s.id === setId ? { ...s, completed: !s.completed } : s
+        ),
+      },
+    }));
+
+    if (becomingComplete && exState.restSeconds > 0 && exDef) {
+      onStartRestTimer(exState.restSeconds, exDef.name);
+    }
+  };
+
+  const handleAddSet = (exState: ActiveExerciseState, profileId: ProfileId) => {
+    const current = exState.setsByProfile[profileId];
+    const last = current[current.length - 1];
+    updateExercise(exState.instanceId, (ex) => ({
+      ...ex,
+      setsByProfile: {
+        ...ex.setsByProfile,
+        [profileId]: [
+          ...current,
+          {
+            id: `${ex.exerciseId}-${profileId}-extra-${Date.now()}`,
+            weight: last?.weight ?? 0,
+            reps: last?.reps ?? ex.targetReps,
+            distanceMiles: last?.distanceMiles,
+            paceNote: last?.paceNote,
+            completed: false,
+          },
+        ],
+      },
+    }));
+  };
+
+  const handleRateExercise = (
+    instanceId: string,
+    profileId: ProfileId,
+    rating: DifficultyRating
+  ) => {
+    updateExercise(instanceId, (ex) => ({
+      ...ex,
+      ratingByProfile: {
+        ...ex.ratingByProfile,
+        [profileId]: ex.ratingByProfile[profileId] === rating ? undefined : rating,
+      },
+    }));
+  };
+
+  const handleSwapExercise = (instanceId: string, newExerciseId: string) => {
+    const newEx = EXERCISES[newExerciseId];
+    if (!newEx) return;
+    updateExercise(instanceId, (ex) => {
+      const setCountL = ex.setsByProfile.leighton.length;
+      const setCountK = ex.setsByProfile.kini.length;
+      return {
+        ...ex,
+        exerciseId: newEx.id,
+        restSeconds: newEx.defaultRestSeconds,
+        setsByProfile: {
+          leighton: buildPrefilledSets(newEx, profiles.leighton, setCountL, ex.targetReps, history),
+          kini: buildPrefilledSets(newEx, profiles.kini, setCountK, ex.targetReps, history),
+        },
+        ratingByProfile: {},
+      };
+    });
+    setSwapTargetInstanceId(null);
+  };
+
+  const swapTargetExState = swapTargetInstanceId
+    ? session.exercises.find((e) => e.instanceId === swapTargetInstanceId)
+    : null;
+  const swapOptions = swapTargetExState
+    ? getAvailableSwaps(swapTargetExState.exerciseId, disabledEquipmentIds)
+    : [];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Active Session Sticky Summary Card */}
+      <div className={`hero-card ${session.isPartnerMode ? 'partner-glow' : ''}`} style={{ padding: 15 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+              <span className={`pill ${session.isPartnerMode ? 'pill-partner' : 'pill-accent'}`}>
+                {session.isPartnerMode ? (
+                  <>
+                    <Users size={11} /> Partner Mode · Leighton + Kini
+                  </>
+                ) : (
+                  <>{profiles[session.primaryProfile].name} · Solo</>
+                )}
+              </span>
+              <span className="pill tabular">
+                <Clock size={11} /> {elapsedMinutes} min
+              </span>
+            </div>
+            <h2 className="section-title" style={{ fontSize: 19 }}>
+              {session.templateTitle}
+            </h2>
+          </div>
+
+          <button
+            className="btn-secondary"
+            style={{ minHeight: 34, padding: '6px 10px', fontSize: 11, flexShrink: 0 }}
+            onClick={togglePartnerMode}
+            title="Toggle Partner Mode"
+          >
+            <Users size={13} />
+            {session.isPartnerMode ? 'Solo' : '+ Partner'}
+          </button>
+        </div>
+
+        {/* Live Progress Bar */}
+        <div style={{ marginTop: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
+            <span className="xsmall muted" style={{ fontWeight: 600 }}>
+              Session Progress
+            </span>
+            <span className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+              {completedSets} / {totalSets} sets ({progressPct}%)
+            </span>
+          </div>
+          <div className="progress-bar-track">
+            <div className="progress-bar-fill" style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+
+        {/* Run location selector if Easy Run day */}
+        {session.focusTag === 'Cardio & Run' && (
+          <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {RUN_LOCATIONS.map((loc) => {
+              const active = session.runLocation === loc;
+              return (
+                <button
+                  key={loc}
+                  type="button"
+                  className={`pill ${active ? 'pill-accent' : ''}`}
+                  style={{
+                    padding: '6px 10px',
+                    cursor: 'pointer',
+                    borderColor: active ? 'var(--accent)' : undefined,
+                  }}
+                  onClick={() => onUpdateSession({ ...session, runLocation: loc })}
+                >
+                  <MapPin size={11} /> {loc}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Tailored Warm-Up Checklist */}
+      {template && template.warmup.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <button
+            type="button"
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+            onClick={() => setWarmupOpen((v) => !v)}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Flame size={17} color="var(--warn)" />
+              <span style={{ fontWeight: 700, fontSize: 14 }}>
+                Tailored Warm-Up
+              </span>
+              <span className="pill" style={{ fontSize: 10 }}>
+                {session.warmupDone.filter(Boolean).length}/{template.warmup.length}
+              </span>
+            </div>
+            {warmupOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+
+          {warmupOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+              {template.warmup.map((step, i) => {
+                const done = session.warmupDone[i];
+                return (
+                  <button
+                    key={step.title}
+                    type="button"
+                    className={`guided-step ${done ? 'done' : ''}`}
+                    onClick={() => {
+                      const next = [...session.warmupDone];
+                      next[i] = !next[i];
+                      onUpdateSession({ ...session, warmupDone: next });
+                    }}
+                  >
+                    <div
+                      className={`check-btn ${done ? 'done' : ''}`}
+                      style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 1 }}
+                    >
+                      {done && <Check size={14} strokeWidth={3} />}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                        <span style={{ fontWeight: 700, fontSize: 13 }}>{step.title}</span>
+                        <span className="xsmall muted" style={{ flexShrink: 0 }}>{step.duration}</span>
+                      </div>
+                      <div className="xsmall muted" style={{ marginTop: 2 }}>
+                        {step.cue}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Exercise Cards */}
+      {session.exercises.map((exState, index) => {
+        const exDef = EXERCISES[exState.exerciseId];
+        if (!exDef) return null;
+
+        const viewingProfileId = getViewingProfile(exState.instanceId);
+        const viewingProfile = profiles[viewingProfileId];
+        const viewingSets = exState.setsByProfile[viewingProfileId] || [];
+        const viewingRating = exState.ratingByProfile[viewingProfileId];
+        const rec = getRecommendationForExercise(
+          exDef,
+          viewingProfile,
+          exState.targetReps,
+          history
+        );
+        const coachExpanded = expandedCoachIds[exState.instanceId] ?? false;
+
+        const allParticipantsDone = session.participants.every((p) => {
+          const sList = exState.setsByProfile[p] || [];
+          return sList.length > 0 && sList.every((s) => s.completed);
+        });
+
+        const leightonDoneCount = (exState.setsByProfile.leighton || []).filter((s) => s.completed).length;
+        const leightonTotalCount = (exState.setsByProfile.leighton || []).length;
+        const kiniDoneCount = (exState.setsByProfile.kini || []).filter((s) => s.completed).length;
+        const kiniTotalCount = (exState.setsByProfile.kini || []).length;
+
+        const isCardioRun = exDef.loggingType === 'cardio_run';
+        const isCardioSteady = exDef.loggingType === 'cardio_steady';
+        const isBodyweight = exDef.loggingType === 'bodyweight_reps';
+        const isTimedWeight = exDef.loggingType === 'weight_time';
+
+        return (
+          <div
+            key={exState.instanceId}
+            className={`exercise-card ${allParticipantsDone ? 'all-done' : ''}`}
+          >
+            {/* Header Row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                  <span className="pill" style={{ fontSize: 10, padding: '2px 7px' }}>
+                    #{index + 1}
+                  </span>
+                  {exState.tag && (
+                    <span
+                      className={`pill ${
+                        exState.tag === 'Weighted Abs' || exState.tag === 'Functional Core'
+                          ? 'pill-accent'
+                          : ''
+                      }`}
+                      style={{ fontSize: 10, padding: '2px 8px' }}
+                    >
+                      {exState.tag === 'Weighted Abs' || exState.tag === 'Functional Core' ? '🔥 ' : ''}
+                      {exState.tag}
+                    </span>
+                  )}
+                  <span className="xsmall muted" style={{ fontWeight: 600 }}>
+                    {exDef.muscleGroup}
+                  </span>
+                </div>
+
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 17,
+                    fontWeight: 700,
+                    margin: 0,
+                    lineHeight: 1.25,
+                  }}
+                >
+                  {exDef.name}
+                </h3>
+
+                <div
+                  className="xsmall muted"
+                  style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}
+                >
+                  <MapPin size={12} color="var(--accent)" />
+                  <span>{exDef.chalkZone}</span>
+                </div>
+              </div>
+
+              {/* 1-tap Machine Taken Swapper */}
+              {exDef.swaps.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ minHeight: 34, padding: '6px 9px', fontSize: 11, flexShrink: 0 }}
+                  onClick={() => setSwapTargetInstanceId(exState.instanceId)}
+                >
+                  <ArrowLeftRight size={13} /> Swap
+                </button>
+              )}
+            </div>
+
+            {/* Partner Mode Inside-Card Switcher */}
+            {session.isPartnerMode && (
+              <div className="partner-tab-bar">
+                <button
+                  type="button"
+                  className={`partner-tab ${viewingProfileId === 'leighton' ? 'active-leighton' : ''}`}
+                  onClick={() =>
+                    setCardProfileMap((prev) => ({ ...prev, [exState.instanceId]: 'leighton' }))
+                  }
+                >
+                  <span>Leighton</span>
+                  <span className="tabular" style={{ opacity: 0.85 }}>
+                    {leightonDoneCount}/{leightonTotalCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`partner-tab ${viewingProfileId === 'kini' ? 'active-kini' : ''}`}
+                  onClick={() =>
+                    setCardProfileMap((prev) => ({ ...prev, [exState.instanceId]: 'kini' }))
+                  }
+                >
+                  <span>Kini</span>
+                  <span className="tabular" style={{ opacity: 0.85 }}>
+                    {kiniDoneCount}/{kiniTotalCount}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Smart Coach Progression Banner + Expandable Form Guide */}
+            <div className="coach-drawer">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span
+                    className={`pill ${
+                      rec.progressionTone === 'up'
+                        ? 'pill-up'
+                        : rec.progressionTone === 'down'
+                        ? 'pill-down'
+                        : 'pill-accent'
+                    }`}
+                    style={{ fontSize: 10 }}
+                  >
+                    <Sparkles size={10} /> {rec.progressionLabel}
+                  </span>
+                  <span className="xsmall muted" style={{ fontWeight: 600 }}>
+                    Target: {exState.repsLabel}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className="xsmall"
+                  style={{
+                    color: 'var(--accent)',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                  onClick={() =>
+                    setExpandedCoachIds((prev) => ({
+                      ...prev,
+                      [exState.instanceId]: !coachExpanded,
+                    }))
+                  }
+                >
+                  <Info size={13} />
+                  {coachExpanded ? 'Hide Guide' : 'Setup & Why'}
+                </button>
+              </div>
+
+              {rec.lastSummary && (
+                <div className="xsmall" style={{ fontWeight: 600 }}>
+                  {rec.lastSummary}
+                </div>
+              )}
+
+              <div className="xsmall muted">
+                {exState.coachNote?.[viewingProfileId] || rec.coachTip}
+              </div>
+
+              {coachExpanded && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                  <div>
+                    <div className="xsmall" style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: 2 }}>
+                      Why this is in {viewingProfile.name}’s workout:
+                    </div>
+                    <div className="xsmall muted">{exDef.why[viewingProfileId]}</div>
+                  </div>
+
+                  <div>
+                    <div className="xsmall" style={{ fontWeight: 700, marginBottom: 4 }}>
+                      Chalk Setup & Form Cues ({exDef.weightUnitNote}):
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {exDef.setupTips.map((tip, i) => (
+                        <li key={i} className="xsmall muted">
+                          {tip}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Set Logger Table (Adapts cleanly for Strength, Timed Carry, Bodyweight, and Running/Cardio!) */}
+            {isCardioRun ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {viewingSets.map((s) => (
+                  <div
+                    key={s.id}
+                    className="card-subtle"
+                    style={{
+                      background: s.completed ? 'var(--success-soft)' : 'var(--surface-2)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 44px', gap: 8, alignItems: 'end' }}>
+                      <div>
+                        <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                          Minutes
+                        </label>
+                        <input
+                          type="number"
+                          className="set-input"
+                          value={s.reps}
+                          onChange={(e) =>
+                            handleSetFieldChange(
+                              exState.instanceId,
+                              viewingProfileId,
+                              s.id,
+                              'reps',
+                              Number(e.target.value)
+                            )
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                          Miles
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          className="set-input"
+                          value={s.distanceMiles ?? ''}
+                          onChange={(e) =>
+                            handleSetFieldChange(
+                              exState.instanceId,
+                              viewingProfileId,
+                              s.id,
+                              'distanceMiles',
+                              Number(e.target.value)
+                            )
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className={`check-btn ${s.completed ? 'done' : ''}`}
+                        onClick={() => handleToggleSetComplete(exState, viewingProfileId, s.id)}
+                        aria-label="Complete run"
+                      >
+                        <Check size={18} strokeWidth={3} />
+                      </button>
+                    </div>
+                    <div>
+                      <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                        Pace / Feel Note
+                      </label>
+                      <input
+                        type="text"
+                        className="text-input"
+                        placeholder="e.g., 10:25/mi easy cruise"
+                        value={s.paceNote ?? ''}
+                        onChange={(e) =>
+                          handleSetFieldChange(
+                            exState.instanceId,
+                            viewingProfileId,
+                            s.id,
+                            'paceNote',
+                            e.target.value
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : isCardioSteady ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {viewingSets.map((s) => (
+                  <div
+                    key={s.id}
+                    className="card-subtle"
+                    style={{
+                      background: s.completed ? 'var(--success-soft)' : 'var(--surface-2)',
+                      display: 'grid',
+                      gridTemplateColumns: '90px 1fr 44px',
+                      gap: 8,
+                      alignItems: 'end',
+                    }}
+                  >
+                    <div>
+                      <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                        Minutes
+                      </label>
+                      <input
+                        type="number"
+                        className="set-input"
+                        value={s.reps}
+                        onChange={(e) =>
+                          handleSetFieldChange(
+                            exState.instanceId,
+                            viewingProfileId,
+                            s.id,
+                            'reps',
+                            Number(e.target.value)
+                          )
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                        Machine & Level
+                      </label>
+                      <input
+                        type="text"
+                        className="text-input"
+                        style={{ height: 40 }}
+                        placeholder="e.g., Stair Climber Lv 6"
+                        value={s.paceNote ?? ''}
+                        onChange={(e) =>
+                          handleSetFieldChange(
+                            exState.instanceId,
+                            viewingProfileId,
+                            s.id,
+                            'paceNote',
+                            e.target.value
+                          )
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`check-btn ${s.completed ? 'done' : ''}`}
+                      onClick={() => handleToggleSetComplete(exState, viewingProfileId, s.id)}
+                      aria-label="Complete cardio"
+                    >
+                      <Check size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div className="set-grid-header">
+                  <span>Set</span>
+                  <span style={{ textAlign: 'center' }}>
+                    {isBodyweight ? 'Load' : `Lbs (${exDef.weightUnitNote.includes('per dumbbell') ? 'per DB' : 'total'})`}
+                  </span>
+                  <span style={{ textAlign: 'center' }}>
+                    {isTimedWeight ? 'Seconds' : 'Reps'}
+                  </span>
+                  <span style={{ textAlign: 'center' }}>Done</span>
+                </div>
+
+                {viewingSets.map((s, setIdx) => (
+                  <div key={s.id} className={`set-row ${s.completed ? 'completed' : ''}`}>
+                    <div className="set-num tabular">{setIdx + 1}</div>
+                    {isBodyweight ? (
+                      <div
+                        className="set-input"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 12,
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        Bodyweight
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        step="2.5"
+                        className="set-input"
+                        value={s.weight}
+                        onChange={(e) =>
+                          handleSetFieldChange(
+                            exState.instanceId,
+                            viewingProfileId,
+                            s.id,
+                            'weight',
+                            Number(e.target.value)
+                          )
+                        }
+                        aria-label={`Set ${setIdx + 1} weight`}
+                      />
+                    )}
+                    <input
+                      type="number"
+                      className="set-input"
+                      value={s.reps}
+                      onChange={(e) =>
+                        handleSetFieldChange(
+                          exState.instanceId,
+                          viewingProfileId,
+                          s.id,
+                          'reps',
+                          Number(e.target.value)
+                        )
+                      }
+                      aria-label={`Set ${setIdx + 1} reps`}
+                    />
+                    <button
+                      type="button"
+                      className={`check-btn ${s.completed ? 'done' : ''}`}
+                      onClick={() => handleToggleSetComplete(exState, viewingProfileId, s.id)}
+                      aria-label={`Complete set ${setIdx + 1}`}
+                    >
+                      <Check size={18} strokeWidth={3} />
+                    </button>
+                  </div>
+                ))}
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ fontSize: 12, padding: '6px 8px' }}
+                    onClick={() => handleAddSet(exState, viewingProfileId)}
+                  >
+                    <Plus size={14} /> Add Set
+                  </button>
+                  {exState.restSeconds > 0 && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ fontSize: 12, padding: '6px 8px' }}
+                      onClick={() => onStartRestTimer(exState.restSeconds, exDef.name)}
+                    >
+                      <Clock size={13} /> Rest {exState.restSeconds}s
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* How Hard Did That Feel? Smart Progression Feedback */}
+            <div style={{ paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+              <div className="xsmall muted" style={{ fontWeight: 600, marginBottom: 6 }}>
+                How did that feel for {viewingProfile.name}? (Guides next workout’s weight)
+              </div>
+              <div className="rating-row">
+                {RATING_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`rating-pill ${viewingRating === opt.value ? 'selected' : ''}`}
+                    onClick={() => handleRateExercise(exState.instanceId, viewingProfileId, opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Tailored Cool-Down Stretch Guide */}
+      {template && template.cooldown.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <button
+            type="button"
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+            onClick={() => setCooldownOpen((v) => !v)}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Wind size={17} color="var(--success)" />
+              <span style={{ fontWeight: 700, fontSize: 14 }}>
+                Cool-Down Stretch Guide
+              </span>
+              <span className="pill" style={{ fontSize: 10 }}>
+                {session.cooldownDone.filter(Boolean).length}/{template.cooldown.length}
+              </span>
+            </div>
+            {cooldownOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+
+          {cooldownOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+              {template.cooldown.map((step, i) => {
+                const done = session.cooldownDone[i];
+                return (
+                  <button
+                    key={step.title}
+                    type="button"
+                    className={`guided-step ${done ? 'done' : ''}`}
+                    onClick={() => {
+                      const next = [...session.cooldownDone];
+                      next[i] = !next[i];
+                      onUpdateSession({ ...session, cooldownDone: next });
+                    }}
+                  >
+                    <div
+                      className={`check-btn ${done ? 'done' : ''}`}
+                      style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, marginTop: 1 }}
+                    >
+                      {done && <Check size={14} strokeWidth={3} />}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                        <span style={{ fontWeight: 700, fontSize: 13 }}>{step.title}</span>
+                        <span className="xsmall muted" style={{ flexShrink: 0 }}>{step.duration}</span>
+                      </div>
+                      <div className="xsmall muted" style={{ marginTop: 2 }}>
+                        {step.cue}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Session Notes & Finish / Discard Actions */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <label className="xsmall muted" style={{ fontWeight: 700 }}>
+          Workout Note (Optional)
+        </label>
+        <textarea
+          className="text-area"
+          rows={2}
+          placeholder="How did energy, form, or Chalk’s vibe feel today?"
+          value={session.sessionNote}
+          onChange={(e) => onUpdateSession({ ...session, sessionNote: e.target.value })}
+        />
+
+        <button
+          className={`btn-primary ${session.isPartnerMode ? 'partner-btn' : ''}`}
+          onClick={onFinishSession}
+        >
+          <Trophy size={17} />
+          {session.isPartnerMode
+            ? 'Finish & Save for Both Leighton & Kini'
+            : `Finish & Save ${profiles[session.primaryProfile].name}’s Workout`}
+        </button>
+
+        {!confirmDiscard ? (
+          <button
+            className="btn-ghost"
+            style={{ justifyContent: 'center', color: 'var(--danger)' }}
+            onClick={() => setConfirmDiscard(true)}
+          >
+            <Trash2 size={14} /> Cancel Workout
+          </button>
+        ) : (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn-danger"
+              style={{ flex: 1 }}
+              onClick={() => {
+                setConfirmDiscard(false);
+                onDiscardSession();
+              }}
+            >
+              Yes, Discard Session
+            </button>
+            <button
+              className="btn-secondary"
+              style={{ flex: 1 }}
+              onClick={() => setConfirmDiscard(false)}
+            >
+              Keep Going
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Machine Is Taken — Swap Exercise Bottom Sheet */}
+      {swapTargetExState && (
+        <div className="sheet-backdrop" onClick={() => setSwapTargetInstanceId(null)}>
+          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
+            <div>
+              <span className="pill pill-accent" style={{ marginBottom: 6 }}>
+                Chalk Machine Swapper
+              </span>
+              <h3 className="section-title" style={{ fontSize: 19 }}>
+                Machine Taken? Swap It Instantly
+              </h3>
+              <p className="xsmall muted" style={{ margin: '4px 0 0' }}>
+                Same muscles targeted on other available Chalk Williamsburg equipment—with weights auto-calibrated for{' '}
+                {session.isPartnerMode ? 'both Leighton & Kini' : profiles[session.primaryProfile].name}.
+              </p>
+            </div>
+
+            <div className="divider" />
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {swapOptions.map((alt) => {
+                const recL = getRecommendationForExercise(
+                  alt,
+                  profiles.leighton,
+                  swapTargetExState.targetReps,
+                  history
+                );
+                const recK = getRecommendationForExercise(
+                  alt,
+                  profiles.kini,
+                  swapTargetExState.targetReps,
+                  history
+                );
+                return (
+                  <button
+                    key={alt.id}
+                    type="button"
+                    className="rotation-card"
+                    onClick={() => handleSwapExercise(swapTargetExState.instanceId, alt.id)}
+                  >
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{alt.name}</div>
+                      <div className="xsmall muted" style={{ marginTop: 2 }}>
+                        {alt.chalkZone}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                        {alt.loggingType !== 'bodyweight_reps' && (
+                          <>
+                            {(session.isPartnerMode || session.primaryProfile === 'leighton') && (
+                              <span className="pill pill-lime" style={{ fontSize: 10 }}>
+                                Leighton: {recL.suggestedWeight} lbs
+                              </span>
+                            )}
+                            {(session.isPartnerMode || session.primaryProfile === 'kini') && (
+                              <span className="pill pill-coral" style={{ fontSize: 10 }}>
+                                Kini: {recK.suggestedWeight} lbs
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <ArrowLeftRight size={16} color="var(--accent)" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              className="btn-ghost"
+              style={{ justifyContent: 'center' }}
+              onClick={() => setSwapTargetInstanceId(null)}
+            >
+              Keep Current Exercise
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

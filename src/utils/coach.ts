@@ -1,0 +1,546 @@
+import { EXERCISES } from '../data/exercises';
+import {
+  ActiveExerciseState,
+  ActiveSession,
+  CompletedExerciseLog,
+  CompletedWorkout,
+  DifficultyRating,
+  Exercise,
+  LoggedSet,
+  ProfileId,
+  ProfileSettings,
+  WorkoutTemplate,
+} from '../types';
+
+export interface ExerciseRecommendation {
+  suggestedWeight: number;
+  suggestedReps: number;
+  suggestedDistanceMiles?: number;
+  suggestedPaceNote?: string;
+  lastSummary: string | null;
+  progressionLabel: string;
+  progressionTone: 'up' | 'steady' | 'down' | 'start';
+  coachTip: string;
+}
+
+export function roundToGymIncrement(value: number, increment: number): number {
+  if (increment <= 0) return Math.max(0, Math.round(value));
+  const rounded = Math.round(value / increment) * increment;
+  return Math.max(0, Number(rounded.toFixed(1)));
+}
+
+export function getLastExerciseLog(
+  history: CompletedWorkout[],
+  profileId: ProfileId,
+  exerciseId: string
+): { workoutDate: string; log: CompletedExerciseLog } | null {
+  const sorted = history
+    .filter((w) => w.profileId === profileId)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  for (const workout of sorted) {
+    const match = workout.exercises.find(
+      (e) => e.exerciseId === exerciseId && e.sets.some((s) => s.completed)
+    );
+    if (match) {
+      return { workoutDate: workout.date, log: match };
+    }
+  }
+  return null;
+}
+
+export function formatRatingLabel(rating?: DifficultyRating): string {
+  switch (rating) {
+    case 'too_easy':
+      return 'Too Easy';
+    case 'just_right':
+      return 'Just Right';
+    case 'tough':
+      return 'Tough';
+    case 'too_heavy':
+      return 'Too Heavy';
+    default:
+      return '';
+  }
+}
+
+export function getRecommendationForExercise(
+  exercise: Exercise,
+  profile: ProfileSettings,
+  targetReps: number,
+  history: CompletedWorkout[]
+): ExerciseRecommendation {
+  const lastEntry = getLastExerciseLog(history, profile.id, exercise.id);
+
+  // Special handling for Easy Steady Run
+  if (exercise.loggingType === 'cardio_run') {
+    const defaultMin = profile.id === 'kini' ? 40 : 30;
+    const defaultDist = profile.id === 'kini' ? 3.8 : 3.0;
+    const defaultPace = profile.id === 'kini' ? '10:25/mi easy' : '9:45/mi easy';
+    if (!lastEntry) {
+      return {
+        suggestedWeight: 0,
+        suggestedReps: defaultMin,
+        suggestedDistanceMiles: defaultDist,
+        suggestedPaceNote: defaultPace,
+        lastSummary: null,
+        progressionLabel: 'Calibrated Pace',
+        progressionTone: 'start',
+        coachTip:
+          profile.id === 'kini'
+            ? 'Easy conversational pace (~10:15–10:45/mi) tailored to your 9:45 half marathon.'
+            : 'Keep it relaxed and steady—easy heart rate, zero intervals.',
+      };
+    }
+    const lastSet = lastEntry.log.sets.find((s) => s.completed) || lastEntry.log.sets[0];
+    const lastMin = lastSet?.reps || defaultMin;
+    const lastDist = lastSet?.distanceMiles || defaultDist;
+    const nextMin =
+      lastEntry.log.rating === 'too_easy'
+        ? Math.min(profile.id === 'kini' ? 60 : 40, lastMin + 5)
+        : lastMin;
+    return {
+      suggestedWeight: 0,
+      suggestedReps: nextMin,
+      suggestedDistanceMiles: Number(((nextMin / Math.max(1, lastMin)) * lastDist).toFixed(1)),
+      suggestedPaceNote: lastSet?.paceNote || defaultPace,
+      lastSummary: `Last run: ${lastMin} min · ${lastDist} mi${lastSet?.paceNote ? ` (${lastSet.paceNote})` : ''}`,
+      progressionLabel: nextMin > lastMin ? '+5 Min Aerobic Build' : 'Steady Easy Cruise',
+      progressionTone: nextMin > lastMin ? 'up' : 'steady',
+      coachTip:
+        nextMin > lastMin
+          ? 'Last run felt super smooth—added 5 easy minutes if you have time today!'
+          : 'Keep it comfortable and steady—consistency beats speed on easy run day.',
+    };
+  }
+
+  // Special handling for steady low-impact cardio
+  if (exercise.loggingType === 'cardio_steady') {
+    if (!lastEntry) {
+      return {
+        suggestedWeight: 0,
+        suggestedReps: targetReps,
+        suggestedPaceNote: 'Zone 2 Easy',
+        lastSummary: null,
+        progressionLabel: 'Steady Zone 2',
+        progressionTone: 'start',
+        coachTip: 'Pick Stair Climber, Incline Walk, or Elliptical at an easy conversational rhythm.',
+      };
+    }
+    const lastSet = lastEntry.log.sets.find((s) => s.completed) || lastEntry.log.sets[0];
+    const lastMin = lastSet?.reps || targetReps;
+    return {
+      suggestedWeight: 0,
+      suggestedReps: lastMin,
+      suggestedPaceNote: lastSet?.paceNote || 'Zone 2 Easy',
+      lastSummary: `Last time: ${lastMin} min (${lastSet?.paceNote || 'Zone 2'})`,
+      progressionLabel: 'Steady Effort',
+      progressionTone: 'steady',
+      coachTip: 'Smooth low-impact flush—keep breathing relaxed and posture tall.',
+    };
+  }
+
+  // Bodyweight reps
+  if (exercise.loggingType === 'bodyweight_reps') {
+    if (!lastEntry) {
+      return {
+        suggestedWeight: 0,
+        suggestedReps: targetReps,
+        lastSummary: null,
+        progressionLabel: 'Calibrated Start',
+        progressionTone: 'start',
+        coachTip: `Aim for ${targetReps} crisp, controlled reps per set.`,
+      };
+    }
+    const completedSets = lastEntry.log.sets.filter((s) => s.completed);
+    const avgReps = Math.round(
+      completedSets.reduce((sum, s) => sum + s.reps, 0) / Math.max(1, completedSets.length)
+    );
+    const rating = lastEntry.log.rating;
+    let nextReps = avgReps;
+    let progressionLabel = 'Hold & Perfect Form';
+    let progressionTone: ExerciseRecommendation['progressionTone'] = 'steady';
+    let coachTip = 'Lock in clean, slow-controlled reps matching last time.';
+
+    if (rating === 'too_easy') {
+      nextReps = avgReps + 2;
+      progressionLabel = '+2 Reps Progression';
+      progressionTone = 'up';
+      coachTip = 'Felt easy last time—pushing +2 reps per set today!';
+    } else if (rating === 'just_right' && avgReps >= targetReps) {
+      nextReps = avgReps + 1;
+      progressionLabel = '+1 Rep Progression';
+      progressionTone = 'up';
+      coachTip = 'Crushed your target reps last time—try +1 clean rep today.';
+    } else if (rating === 'too_heavy') {
+      nextReps = Math.max(6, avgReps - 2);
+      progressionLabel = 'Ease Back Slightly';
+      progressionTone = 'down';
+      coachTip = 'Felt very tough last time—focus on quality reps and full range.';
+    }
+
+    return {
+      suggestedWeight: 0,
+      suggestedReps: nextReps,
+      lastSummary: `Last time: ${completedSets.length}×${avgReps} reps${rating ? ` · ${formatRatingLabel(rating)}` : ''}`,
+      progressionLabel,
+      progressionTone,
+      coachTip,
+    };
+  }
+
+  // Weight + reps or Weight + seconds (suitcase carry)
+  const customStart = profile.customStartWeights[exercise.id];
+  const baseWeight =
+    typeof customStart === 'number' ? customStart : exercise.baseWeight[profile.id];
+
+  if (!lastEntry) {
+    return {
+      suggestedWeight: baseWeight,
+      suggestedReps: targetReps,
+      lastSummary: null,
+      progressionLabel: 'Calibrated Start',
+      progressionTone: 'start',
+      coachTip: `Starting right in ${profile.name}'s calibrated zone (${baseWeight} lbs). Rate how it feels after and I’ll dial in next time!`,
+    };
+  }
+
+  const completedSets = lastEntry.log.sets.filter((s) => s.completed);
+  const topWeight = Math.max(...completedSets.map((s) => s.weight), baseWeight);
+  const avgReps = Math.round(
+    completedSets.reduce((sum, s) => sum + s.reps, 0) / Math.max(1, completedSets.length)
+  );
+  const rating = lastEntry.log.rating;
+  const inc = exercise.incrementLbs || 2.5;
+
+  let nextWeight = topWeight;
+  let nextReps = targetReps;
+  let progressionLabel = 'Hold Steady';
+  let progressionTone: ExerciseRecommendation['progressionTone'] = 'steady';
+  let coachTip = 'Solid groove last time—repeat this weight and own every single rep.';
+
+  if (rating === 'too_easy') {
+    nextWeight = roundToGymIncrement(topWeight + inc, inc);
+    progressionLabel = `+${inc} lbs Level Up`;
+    progressionTone = 'up';
+    coachTip = `Last time felt too easy—bumped your target up +${inc} lbs today!`;
+  } else if (rating === 'just_right' && avgReps >= targetReps) {
+    nextWeight = roundToGymIncrement(topWeight + inc, inc);
+    progressionLabel = `+${inc} lbs Progression`;
+    progressionTone = 'up';
+    coachTip = `Hit all ${targetReps} reps cleanly last time—ready for +${inc} lbs today!`;
+  } else if (rating === 'just_right') {
+    nextWeight = topWeight;
+    nextReps = Math.min(targetReps, avgReps + 1);
+    progressionLabel = '+1 Rep Target';
+    progressionTone = 'up';
+    coachTip = `Same weight (${topWeight} lbs), aiming to add +1 rep per set.`;
+  } else if (rating === 'tough') {
+    nextWeight = topWeight;
+    progressionLabel = 'Consolidate Weight';
+    progressionTone = 'steady';
+    coachTip = `Felt tough at ${topWeight} lbs last time—keeping weight steady so it feels smoother today.`;
+  } else if (rating === 'too_heavy') {
+    nextWeight = Math.max(inc, roundToGymIncrement(topWeight - inc, inc));
+    progressionLabel = `-${inc} lbs Reset`;
+    progressionTone = 'down';
+    coachTip = `Felt too heavy last time—dialed back ${inc} lbs so your form stays crisp.`;
+  }
+
+  const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
+  return {
+    suggestedWeight: nextWeight,
+    suggestedReps: nextReps,
+    lastSummary: `Last time: ${completedSets.length}×${avgReps}${unitSuffix} @ ${topWeight} lbs${rating ? ` · ${formatRatingLabel(rating)}` : ''}`,
+    progressionLabel,
+    progressionTone,
+    coachTip,
+  };
+}
+
+export function resolveAvailableExercise(
+  exerciseId: string,
+  disabledEquipmentIds: string[]
+): Exercise {
+  const primary = EXERCISES[exerciseId];
+  if (!primary) {
+    return Object.values(EXERCISES)[0];
+  }
+  if (!disabledEquipmentIds.includes(primary.equipmentId)) {
+    return primary;
+  }
+  for (const swapId of primary.swaps) {
+    const swap = EXERCISES[swapId];
+    if (swap && !disabledEquipmentIds.includes(swap.equipmentId)) {
+      return swap;
+    }
+  }
+  return primary;
+}
+
+export function getAvailableSwaps(
+  exerciseId: string,
+  disabledEquipmentIds: string[]
+): Exercise[] {
+  const ex = EXERCISES[exerciseId];
+  if (!ex) return [];
+  const swaps = ex.swaps
+    .map((id) => EXERCISES[id])
+    .filter((s): s is Exercise => Boolean(s));
+
+  const enabledSwaps = swaps.filter((s) => !disabledEquipmentIds.includes(s.equipmentId));
+  return enabledSwaps.length > 0 ? enabledSwaps : swaps;
+}
+
+export function buildPrefilledSets(
+  exercise: Exercise,
+  profile: ProfileSettings,
+  setCount: number,
+  targetReps: number,
+  history: CompletedWorkout[]
+): LoggedSet[] {
+  const rec = getRecommendationForExercise(exercise, profile, targetReps, history);
+  return Array.from({ length: setCount }, (_, idx) => ({
+    id: `${exercise.id}-${profile.id}-set-${idx + 1}-${Date.now()}`,
+    weight: rec.suggestedWeight,
+    reps: rec.suggestedReps,
+    distanceMiles: rec.suggestedDistanceMiles,
+    paceNote: rec.suggestedPaceNote,
+    completed: false,
+  }));
+}
+
+export function createActiveSession(
+  template: WorkoutTemplate,
+  primaryProfile: ProfileId,
+  isPartnerMode: boolean,
+  profiles: Record<ProfileId, ProfileSettings>,
+  history: CompletedWorkout[],
+  disabledEquipmentIds: string[]
+): ActiveSession {
+  const participants: ProfileId[] = isPartnerMode
+    ? primaryProfile === 'leighton'
+      ? ['leighton', 'kini']
+      : ['kini', 'leighton']
+    : [primaryProfile];
+
+  const exercises: ActiveExerciseState[] = template.exercises.map((prescribed, index) => {
+    const resolved = resolveAvailableExercise(prescribed.exerciseId, disabledEquipmentIds);
+    return {
+      instanceId: `${template.id}-ex-${index}-${Date.now()}`,
+      exerciseId: resolved.id,
+      originalExerciseId: prescribed.exerciseId,
+      tag: prescribed.tag,
+      repsLabel: prescribed.repsLabel,
+      targetReps: prescribed.targetReps,
+      restSeconds: prescribed.restSeconds ?? resolved.defaultRestSeconds,
+      coachNote: prescribed.coachNote,
+      setsByProfile: {
+        leighton: buildPrefilledSets(
+          resolved,
+          profiles.leighton,
+          prescribed.sets,
+          prescribed.targetReps,
+          history
+        ),
+        kini: buildPrefilledSets(
+          resolved,
+          profiles.kini,
+          prescribed.sets,
+          prescribed.targetReps,
+          history
+        ),
+      },
+      ratingByProfile: {},
+      notesByProfile: {},
+    };
+  });
+
+  return {
+    id: `session-${Date.now()}`,
+    templateId: template.id,
+    templateTitle: template.title,
+    focusTag: template.focusTag,
+    startedAt: new Date().toISOString(),
+    isPartnerMode,
+    primaryProfile,
+    participants,
+    warmupDone: template.warmup.map(() => false),
+    cooldownDone: template.cooldown.map(() => false),
+    exercises,
+    sessionNote: '',
+    runLocation: template.focusTag === 'Cardio & Run' ? 'Chalk Treadmill' : undefined,
+  };
+}
+
+// ================= PROGRESS & STATS HELPERS =================
+
+export function getProfileHistory(
+  history: CompletedWorkout[],
+  profileId: ProfileId
+): CompletedWorkout[] {
+  return history
+    .filter((w) => w.profileId === profileId)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+}
+
+export function getWeekStartKey(date: Date): string {
+  const d = new Date(date);
+  const day = d.getDay(); // 0=Sun
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday start
+  d.setDate(diff);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getWeeklyStreak(history: CompletedWorkout[], profileId: ProfileId): {
+  currentWeeks: number;
+  thisWeekCount: number;
+  totalWorkouts: number;
+} {
+  const list = getProfileHistory(history, profileId);
+  const now = new Date();
+  const thisWeekKey = getWeekStartKey(now);
+
+  const byWeek = new Map<string, number>();
+  for (const w of list) {
+    const key = getWeekStartKey(new Date(w.date));
+    byWeek.set(key, (byWeek.get(key) || 0) + 1);
+  }
+
+  const thisWeekCount = byWeek.get(thisWeekKey) || 0;
+
+  let streak = 0;
+  const cursor = new Date(thisWeekKey + 'T12:00:00');
+  // If user hasn't worked out yet this week, still count active streak from last week
+  if (!byWeek.has(thisWeekKey)) {
+    cursor.setDate(cursor.getDate() - 7);
+  }
+  while (byWeek.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 7);
+  }
+
+  return {
+    currentWeeks: streak,
+    thisWeekCount,
+    totalWorkouts: list.length,
+  };
+}
+
+export interface PersonalRecord {
+  exerciseId: string;
+  exerciseName: string;
+  bestWeight: number;
+  repsAtBest: number;
+  date: string;
+  unitNote: string;
+}
+
+export function getPersonalRecords(
+  history: CompletedWorkout[],
+  profileId: ProfileId
+): PersonalRecord[] {
+  const list = getProfileHistory(history, profileId);
+  const map = new Map<string, PersonalRecord>();
+
+  for (const workout of list) {
+    for (const exLog of workout.exercises) {
+      if (exLog.loggingType !== 'weight_reps' && exLog.loggingType !== 'weight_time') continue;
+      for (const s of exLog.sets) {
+        if (!s.completed || s.weight <= 0) continue;
+        const existing = map.get(exLog.exerciseId);
+        if (
+          !existing ||
+          s.weight > existing.bestWeight ||
+          (s.weight === existing.bestWeight && s.reps > existing.repsAtBest)
+        ) {
+          const exDef = EXERCISES[exLog.exerciseId];
+          map.set(exLog.exerciseId, {
+            exerciseId: exLog.exerciseId,
+            exerciseName: exLog.exerciseName,
+            bestWeight: s.weight,
+            repsAtBest: s.reps,
+            date: workout.date,
+            unitNote: exDef?.weightUnitNote || 'lbs',
+          });
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.bestWeight - a.bestWeight);
+}
+
+export interface StrengthPoint {
+  date: string;
+  label: string;
+  weight: number;
+  reps: number;
+}
+
+export function getStrengthSeries(
+  history: CompletedWorkout[],
+  profileId: ProfileId,
+  exerciseId: string
+): StrengthPoint[] {
+  const list = getProfileHistory(history, profileId).slice().reverse();
+  const points: StrengthPoint[] = [];
+
+  for (const workout of list) {
+    const match = workout.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!match) continue;
+    const completed = match.sets.filter((s) => s.completed && s.weight > 0);
+    if (completed.length === 0) continue;
+    const topSet = completed.reduce((best, s) => (s.weight > best.weight ? s : best), completed[0]);
+    const d = new Date(workout.date);
+    points.push({
+      date: workout.date,
+      label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      weight: topSet.weight,
+      reps: topSet.reps,
+    });
+  }
+
+  return points;
+}
+
+export interface CalendarCell {
+  dateKey: string;
+  dayNum: number;
+  isToday: boolean;
+  workouts: CompletedWorkout[];
+}
+
+export function getCalendarGrid(
+  history: CompletedWorkout[],
+  profileId: ProfileId,
+  daysCount = 28
+): CalendarCell[] {
+  const list = getProfileHistory(history, profileId);
+  const byDate = new Map<string, CompletedWorkout[]>();
+  for (const w of list) {
+    const key = new Date(w.date).toISOString().slice(0, 10);
+    const arr = byDate.get(key) || [];
+    arr.push(w);
+    byDate.set(key, arr);
+  }
+
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const todayKey = today.toISOString().slice(0, 10);
+
+  const cells: CalendarCell[] = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    cells.push({
+      dateKey: key,
+      dayNum: d.getDate(),
+      isToday: key === todayKey,
+      workouts: byDate.get(key) || [],
+    });
+  }
+  return cells;
+}

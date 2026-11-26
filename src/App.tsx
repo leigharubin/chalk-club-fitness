@@ -1,0 +1,486 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BarChart3,
+  CheckCircle2,
+  Dumbbell,
+  Home,
+  Moon,
+  Settings,
+  Sun,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import { ActiveWorkoutScreen } from './components/ActiveWorkoutScreen';
+import { ProgressScreen } from './components/ProgressScreen';
+import { RestTimer } from './components/RestTimer';
+import { SettingsScreen } from './components/SettingsScreen';
+import { TodayScreen } from './components/TodayScreen';
+import { EXERCISES } from './data/exercises';
+import { generateSampleHistory } from './data/sampleData';
+import { getTemplatesForProfile } from './data/workouts';
+import {
+  ActiveSession,
+  AppState,
+  CompletedExerciseLog,
+  CompletedWorkout,
+  ProfileId,
+  ProfileSettings,
+  ThemeMode,
+  WorkoutTemplate,
+} from './types';
+import { createActiveSession } from './utils/coach';
+import { getDefaultAppState, loadAppState, saveAppState } from './utils/storage';
+
+type TabId = 'today' | 'workout' | 'progress' | 'settings';
+
+interface TimerState {
+  remaining: number;
+  total: number;
+  exerciseName: string;
+}
+
+interface FinishSummary {
+  title: string;
+  durationMinutes: number;
+  wasPartnerMode: boolean;
+  savedForNames: string[];
+  totalSetsCompleted: number;
+}
+
+export function App() {
+  const [state, setState] = useState<AppState>(() => loadAppState());
+  const [activeTab, setActiveTab] = useState<TabId>('today');
+  const [restTimer, setRestTimer] = useState<TimerState | null>(null);
+  const [finishSummary, setFinishSummary] = useState<FinishSummary | null>(null);
+
+  // Persist state to localStorage
+  useEffect(() => {
+    saveAppState(state);
+  }, [state]);
+
+  // Apply theme & active profile color attributes to HTML root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.setAttribute('data-profile', state.activeProfile);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', state.theme === 'dark' ? '#0f0f12' : '#f6f5f0');
+    }
+  }, [state.theme, state.activeProfile]);
+
+  const handleSetProfile = (profileId: ProfileId) => {
+    setState((prev) => ({ ...prev, activeProfile: profileId }));
+  };
+
+  const handleToggleTheme = () => {
+    setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }));
+  };
+
+  const handleSetTheme = (theme: ThemeMode) => {
+    setState((prev) => ({ ...prev, theme }));
+  };
+
+  const handleStartWorkout = (template: WorkoutTemplate, isPartnerMode: boolean) => {
+    const newSession = createActiveSession(
+      template,
+      state.activeProfile,
+      isPartnerMode,
+      state.profiles,
+      state.history,
+      state.disabledEquipmentIds
+    );
+    setState((prev) => ({ ...prev, activeSession: newSession }));
+    setActiveTab('workout');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleUpdateSession = (nextSession: ActiveSession) => {
+    setState((prev) => ({ ...prev, activeSession: nextSession }));
+  };
+
+  const handleFinishSession = () => {
+    const session = state.activeSession;
+    if (!session) return;
+
+    const durationMinutes = Math.max(
+      1,
+      Math.round((Date.now() - new Date(session.startedAt).getTime()) / 60000)
+    );
+    const finishedAt = new Date().toISOString();
+
+    const newCompletedWorkouts: CompletedWorkout[] = [];
+    const nextProfiles = { ...state.profiles };
+    let grandTotalCompletedSets = 0;
+
+    for (const participantId of session.participants) {
+      const exerciseLogs: CompletedExerciseLog[] = session.exercises.map((exState) => {
+        const exDef = EXERCISES[exState.exerciseId];
+        const sets = exState.setsByProfile[participantId] || [];
+        // If user hit Finish without tapping individual checkmarks, keep logged sets as completed if they didn't check any at all
+        const anyChecked = sets.some((s) => s.completed);
+        const normalizedSets = anyChecked
+          ? sets
+          : sets.map((s) => ({ ...s, completed: true }));
+        grandTotalCompletedSets += normalizedSets.filter((s) => s.completed).length;
+
+        return {
+          exerciseId: exState.exerciseId,
+          exerciseName: exDef?.name || exState.exerciseId,
+          category: exDef?.category || 'strength',
+          loggingType: exDef?.loggingType || 'weight_reps',
+          sets: normalizedSets,
+          rating: exState.ratingByProfile[participantId],
+          note: exState.notesByProfile[participantId],
+        };
+      });
+
+      const partnerId: ProfileId = participantId === 'leighton' ? 'kini' : 'leighton';
+
+      newCompletedWorkouts.push({
+        id: `workout-${participantId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        profileId: participantId,
+        templateId: session.templateId,
+        templateTitle: session.templateTitle,
+        focusTag: session.focusTag,
+        date: finishedAt,
+        durationMinutes,
+        wasPartnerMode: session.isPartnerMode,
+        partnerName: session.isPartnerMode ? state.profiles[partnerId].name : undefined,
+        exercises: exerciseLogs,
+        sessionNote: session.sessionNote.trim() || undefined,
+        runLocation: session.runLocation,
+      });
+
+      // Advance this participant's flexible 5-day rotation pointer
+      const rotation = getTemplatesForProfile(participantId);
+      const matchedIdx = rotation.findIndex((t) => t.id === session.templateId);
+      const currentIdx = nextProfiles[participantId].nextRotationIndex;
+      const nextIdx =
+        matchedIdx >= 0
+          ? (matchedIdx + 1) % rotation.length
+          : (currentIdx + 1) % rotation.length;
+
+      nextProfiles[participantId] = {
+        ...nextProfiles[participantId],
+        nextRotationIndex: nextIdx,
+      };
+    }
+
+    setState((prev) => ({
+      ...prev,
+      profiles: nextProfiles,
+      history: [...newCompletedWorkouts, ...prev.history],
+      activeSession: null,
+    }));
+    setRestTimer(null);
+    setFinishSummary({
+      title: session.templateTitle,
+      durationMinutes,
+      wasPartnerMode: session.isPartnerMode,
+      savedForNames: session.participants.map((p) => state.profiles[p].name),
+      totalSetsCompleted: grandTotalCompletedSets,
+    });
+    setActiveTab('progress');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDiscardSession = () => {
+    setState((prev) => ({ ...prev, activeSession: null }));
+    setRestTimer(null);
+    setActiveTab('today');
+  };
+
+  const handleStartRestTimer = useCallback((seconds: number, exerciseName: string) => {
+    setRestTimer({ remaining: seconds, total: seconds, exerciseName });
+  }, []);
+
+  const handleTimerTick = useCallback(() => {
+    setRestTimer((prev) => {
+      if (!prev) return null;
+      return { ...prev, remaining: Math.max(0, prev.remaining - 1) };
+    });
+  }, []);
+
+  const handleAddRestSeconds = useCallback((delta: number) => {
+    setRestTimer((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        remaining: Math.max(0, prev.remaining + delta),
+        total: Math.max(prev.total, prev.remaining + delta),
+      };
+    });
+  }, []);
+
+  const handleUpdateProfile = (profileId: ProfileId, updates: Partial<ProfileSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      profiles: {
+        ...prev.profiles,
+        [profileId]: {
+          ...prev.profiles[profileId],
+          ...updates,
+        },
+      },
+    }));
+  };
+
+  const handleToggleEquipment = (equipmentId: string) => {
+    setState((prev) => {
+      const exists = prev.disabledEquipmentIds.includes(equipmentId);
+      return {
+        ...prev,
+        disabledEquipmentIds: exists
+          ? prev.disabledEquipmentIds.filter((id) => id !== equipmentId)
+          : [...prev.disabledEquipmentIds, equipmentId],
+      };
+    });
+  };
+
+  const handleLoadSampleData = () => {
+    setState((prev) => {
+      const withoutOldSamples = prev.history.filter((w) => !w.isSample);
+      return {
+        ...prev,
+        history: [...withoutOldSamples, ...generateSampleHistory()],
+        hasSampleData: true,
+      };
+    });
+  };
+
+  const handleClearSampleData = () => {
+    setState((prev) => ({
+      ...prev,
+      history: prev.history.filter((w) => !w.isSample),
+      hasSampleData: false,
+    }));
+  };
+
+  const handleDeleteWorkout = (workoutId: string) => {
+    setState((prev) => {
+      const nextHistory = prev.history.filter((w) => w.id !== workoutId);
+      return {
+        ...prev,
+        history: nextHistory,
+        hasSampleData: nextHistory.some((w) => w.isSample),
+      };
+    });
+  };
+
+  const handleImportState = (nextState: AppState) => {
+    setState(nextState);
+  };
+
+  const handleResetAll = () => {
+    setState(getDefaultAppState());
+    setRestTimer(null);
+    setActiveTab('today');
+  };
+
+  return (
+    <div className="app-shell">
+      <div className="app-glow" />
+
+      {/* Top Sticky Bar */}
+      <header className="top-header">
+        <div className="brand-block">
+          <div className="brand-title">
+            <span className="brand-dot" />
+            CHALK CLUB
+          </div>
+          <div className="brand-sub">Williamsburg</div>
+        </div>
+
+        <div className="header-right">
+          <div className="profile-switcher" role="group" aria-label="Switch profile">
+            <button
+              type="button"
+              className={`profile-pill ${state.activeProfile === 'leighton' ? 'active-leighton' : ''}`}
+              onClick={() => handleSetProfile('leighton')}
+            >
+              Leighton
+            </button>
+            <button
+              type="button"
+              className={`profile-pill ${state.activeProfile === 'kini' ? 'active-kini' : ''}`}
+              onClick={() => handleSetProfile('kini')}
+            >
+              Kini
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={handleToggleTheme}
+            aria-label={state.theme === 'dark' ? 'Switch to Bright Studio Light Mode' : 'Switch to Chalk Dark Mode'}
+            title={state.theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {state.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="main-content">
+        {activeTab === 'today' && (
+          <TodayScreen
+            activeProfile={state.activeProfile}
+            profiles={state.profiles}
+            history={state.history}
+            activeSession={state.activeSession}
+            onStartWorkout={handleStartWorkout}
+            onResumeWorkout={() => setActiveTab('workout')}
+          />
+        )}
+
+        {activeTab === 'workout' && (
+          <ActiveWorkoutScreen
+            session={state.activeSession}
+            activeProfile={state.activeProfile}
+            profiles={state.profiles}
+            history={state.history}
+            disabledEquipmentIds={state.disabledEquipmentIds}
+            onUpdateSession={handleUpdateSession}
+            onFinishSession={handleFinishSession}
+            onDiscardSession={handleDiscardSession}
+            onStartRestTimer={handleStartRestTimer}
+            onGoToToday={() => setActiveTab('today')}
+          />
+        )}
+
+        {activeTab === 'progress' && (
+          <ProgressScreen
+            activeProfile={state.activeProfile}
+            profiles={state.profiles}
+            history={state.history}
+            hasSampleData={state.hasSampleData}
+            onLoadSampleData={handleLoadSampleData}
+            onClearSampleData={handleClearSampleData}
+            onDeleteWorkout={handleDeleteWorkout}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsScreen
+            state={state}
+            onUpdateProfile={handleUpdateProfile}
+            onToggleEquipment={handleToggleEquipment}
+            onSetTheme={handleSetTheme}
+            onLoadSampleData={handleLoadSampleData}
+            onClearSampleData={handleClearSampleData}
+            onImportState={handleImportState}
+            onResetAll={handleResetAll}
+          />
+        )}
+      </main>
+
+      {/* Floating Rest Timer */}
+      {restTimer && (
+        <RestTimer
+          remainingSeconds={restTimer.remaining}
+          totalSeconds={restTimer.total}
+          exerciseName={restTimer.exerciseName}
+          onAddSeconds={handleAddRestSeconds}
+          onDismiss={() => setRestTimer(null)}
+          onTick={handleTimerTick}
+        />
+      )}
+
+      {/* Celebratory Workout Complete Modal */}
+      {finishSummary && (
+        <div className="sheet-backdrop" onClick={() => setFinishSummary(null)}>
+          <div className="sheet-panel" style={{ textAlign: 'center', alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 20,
+                background: finishSummary.wasPartnerMode
+                  ? 'linear-gradient(135deg, var(--lime), var(--coral))'
+                  : 'var(--accent)',
+                color: '#111114',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Trophy size={30} />
+            </div>
+
+            <div>
+              <h3 className="section-title" style={{ fontSize: 22 }}>
+                Workout Crushed!
+              </h3>
+              <p className="small muted" style={{ margin: '4px 0 0' }}>
+                {finishSummary.title}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <span className="pill pill-accent">
+                <CheckCircle2 size={12} /> {finishSummary.totalSetsCompleted} sets logged
+              </span>
+              <span className="pill">{finishSummary.durationMinutes} min</span>
+              {finishSummary.wasPartnerMode && (
+                <span className="pill pill-partner">
+                  <Users size={12} /> Saved to Leighton & Kini!
+                </span>
+              )}
+            </div>
+
+            <p className="xsmall muted" style={{ margin: '2px 0 4px', maxWidth: 320 }}>
+              Your smart coach has updated your next Chalk rotation and dialed in next session’s weights based on your feedback.
+            </p>
+
+            <button className="btn-primary" onClick={() => setFinishSummary(null)}>
+              View Progress & PRs
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky Bottom Navigation Bar */}
+      <nav className="bottom-nav" aria-label="Main navigation">
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'today' ? 'active' : ''}`}
+          onClick={() => setActiveTab('today')}
+        >
+          <Home size={20} />
+          <span>Today</span>
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'workout' ? 'active' : ''}`}
+          onClick={() => setActiveTab('workout')}
+        >
+          <Dumbbell size={20} />
+          <span>Workout</span>
+          {state.activeSession && <span className="nav-badge-dot" />}
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'progress' ? 'active' : ''}`}
+          onClick={() => setActiveTab('progress')}
+        >
+          <BarChart3 size={20} />
+          <span>Progress</span>
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          <Settings size={20} />
+          <span>Settings</span>
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+export default App;

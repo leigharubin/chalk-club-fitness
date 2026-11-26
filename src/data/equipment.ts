@@ -1,0 +1,81 @@
+import { ChalkEquipment } from '../types';
+
+export const CHALK_EQUIPMENT: ChalkEquipment[] = [
+  {
+    id: 'power-rack',
+    name: 'Power Rack & Olympic Barbell',
+    zone: 'Ground Floor Lifting Bays',
+    description: 'Heavy-duty power cages, Olympic barbells, plates, and pull-up bars.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'dumbbells',
+    name: 'Dumbbell Rack & Adjustable Benches',
+    zone: 'Main Free Weight Floor',
+    description: 'Full dumbbell lineup (5–100+ lbs) with flat & incline benches.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'cable-tower',
+    name: 'Cable Crossover & Pulley Tower',
+    zone: 'Cable & Functional Zone',
+    description: 'Dual adjustable pulleys, rope attachment, D-handles, and straight bars.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'lat-pulldown',
+    name: 'Lat Pulldown & Seated Cable Row',
+    zone: 'Selectorized Machine Zone',
+    description: 'Dedicated overhead pulldown and low-row cable stations.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'leg-curl',
+    name: 'Seated / Lying Leg Curl Machine',
+    zone: 'Selectorized Machine Zone',
+    description: 'Pin-loaded hamstring isolation machine.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'leg-extension',
+    name: 'Leg Extension Machine',
+    zone: 'Selectorized Machine Zone',
+    description: 'Pin-loaded quad isolation machine.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'chest-press-machine',
+    name: 'Chest Press / Pec Deck Machine',
+    zone: 'Selectorized Machine Zone',
+    description: 'Guided upper-body pressing and fly machines for busy bench hours.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'kettlebells',
+    name: 'Kettlebells',
+    zone: 'Functional & Turf Zone',
+    description: 'Cast-iron kettlebells for carries, goblet squats, and conditioning.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'turf-mat',
+    name: 'Mat, Turf & Bodyweight Area',
+    zone: 'Stretching & Functional Area',
+    description: 'Open floor mats, benches, and TRX straps for circuits, core, and mobility.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'treadmill',
+    name: 'Treadmill (or Williamsburg Outdoor)',
+    zone: 'Cardio Deck / Outdoor',
+    description: 'Chalk cardio deck treadmills or easy outdoor loops (McCarren Park / East River).',
+    defaultEnabled: true,
+  },
+  {
+    id: 'stair-elliptical',
+    name: 'Stair Climber & Elliptical',
+    zone: 'Cardio Deck',
+    description: 'Low-impact steady cardio machines for Zone-2 endurance.',
+    defaultEnabled: true,
+  },
+];

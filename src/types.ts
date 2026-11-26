@@ -1,0 +1,156 @@
+export type ProfileId = 'leighton' | 'kini';
+
+export type ThemeMode = 'dark' | 'light';
+
+export type DifficultyRating = 'too_easy' | 'just_right' | 'tough' | 'too_heavy';
+
+export type ExerciseCategory = 'strength' | 'core' | 'crosstraining' | 'cardio' | 'mobility';
+
+export type LoggingType =
+  | 'weight_reps'
+  | 'bodyweight_reps'
+  | 'weight_time'
+  | 'cardio_run'
+  | 'cardio_steady';
+
+export interface ChalkEquipment {
+  id: string;
+  name: string;
+  zone: string;
+  description: string;
+  defaultEnabled: boolean;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  equipmentId: string;
+  chalkZone: string;
+  muscleGroup: string;
+  category: ExerciseCategory;
+  loggingType: LoggingType;
+  defaultRestSeconds: number;
+  weightUnitNote: string;
+  incrementLbs: number;
+  baseWeight: Record<ProfileId, number>;
+  setupTips: string[];
+  why: Record<ProfileId, string>;
+  swaps: string[];
+}
+
+export interface PrescribedExercise {
+  exerciseId: string;
+  sets: number;
+  repsLabel: string; // e.g. "8-10", "12 each", "45 sec", "35 min"
+  targetReps: number; // numeric target for progression (reps, seconds, or minutes)
+  restSeconds?: number;
+  tag?: 'Primary' | 'Golf Power' | 'Weighted Abs' | 'Functional Core' | 'Circuit' | 'Steady Cardio' | 'Accessory';
+  coachNote?: Partial<Record<ProfileId, string>>;
+}
+
+export interface GuidedStep {
+  title: string;
+  duration: string;
+  cue: string;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  owner: ProfileId | 'partner';
+  dayNumber: number; // 1..5 for personal rotations, 6..7 for partner specials
+  title: string;
+  subtitle: string;
+  focusTag: 'Strength' | 'Cross-Training' | 'Cardio & Run' | 'Golf & Power' | 'Partner';
+  estimatedMinutes: number;
+  summary: string;
+  warmup: GuidedStep[];
+  exercises: PrescribedExercise[];
+  cooldown: GuidedStep[];
+}
+
+export interface ProfileSettings {
+  id: ProfileId;
+  name: string;
+  tagline: string;
+  goalSummary: string;
+  experienceLabel: string;
+  idealMinutes: number;
+  soreSpotsNote: string;
+  nextRotationIndex: number; // 0..4
+  customStartWeights: Record<string, number>;
+}
+
+export interface LoggedSet {
+  id: string;
+  weight: number;
+  reps: number; // reps, or seconds (for weight_time), or minutes (for cardio)
+  distanceMiles?: number; // for easy steady runs
+  paceNote?: string; // e.g., "10:30/mi" or "Level 6"
+  completed: boolean;
+}
+
+export interface ActiveExerciseState {
+  instanceId: string;
+  exerciseId: string;
+  originalExerciseId: string;
+  tag?: PrescribedExercise['tag'];
+  repsLabel: string;
+  targetReps: number;
+  restSeconds: number;
+  coachNote?: Partial<Record<ProfileId, string>>;
+  setsByProfile: Record<ProfileId, LoggedSet[]>;
+  ratingByProfile: Partial<Record<ProfileId, DifficultyRating>>;
+  notesByProfile: Partial<Record<ProfileId, string>>;
+}
+
+export interface ActiveSession {
+  id: string;
+  templateId: string;
+  templateTitle: string;
+  focusTag: WorkoutTemplate['focusTag'];
+  startedAt: string; // ISO
+  isPartnerMode: boolean;
+  primaryProfile: ProfileId;
+  participants: ProfileId[];
+  warmupDone: boolean[];
+  cooldownDone: boolean[];
+  exercises: ActiveExerciseState[];
+  sessionNote: string;
+  runLocation?: 'Chalk Treadmill' | 'McCarren Park / Outdoor' | 'East River Waterfront';
+}
+
+export interface CompletedExerciseLog {
+  exerciseId: string;
+  exerciseName: string;
+  category: ExerciseCategory;
+  loggingType: LoggingType;
+  sets: LoggedSet[];
+  rating?: DifficultyRating;
+  note?: string;
+}
+
+export interface CompletedWorkout {
+  id: string;
+  profileId: ProfileId;
+  templateId: string;
+  templateTitle: string;
+  focusTag: WorkoutTemplate['focusTag'];
+  date: string; // ISO
+  durationMinutes: number;
+  wasPartnerMode: boolean;
+  partnerName?: string;
+  exercises: CompletedExerciseLog[];
+  sessionNote?: string;
+  runLocation?: string;
+  isSample?: boolean;
+}
+
+export interface AppState {
+  activeProfile: ProfileId;
+  theme: ThemeMode;
+  profiles: Record<ProfileId, ProfileSettings>;
+  disabledEquipmentIds: string[];
+  history: CompletedWorkout[];
+  activeSession: ActiveSession | null;
+  hasSampleData: boolean;
+}
