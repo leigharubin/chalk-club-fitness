@@ -20,7 +20,80 @@ import {
 } from '../types';
 import { getAvailableSwaps, getRecommendationForExercise } from '../utils/coach';
 
-type FilterTab = 'all' | 'recommended' | 'strength' | 'core' | 'crosstraining' | 'cardio' | 'custom';
+type MuscleFilterId =
+  | 'all'
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'arms'
+  | 'quads'
+  | 'glutes'
+  | 'hamstrings'
+  | 'core'
+  | 'fullbody'
+  | 'cardio'
+  | 'custom';
+
+type CoreMuscleId = Exclude<MuscleFilterId, 'all' | 'custom'>;
+
+const MUSCLE_FILTERS: Array<{ id: CoreMuscleId; label: string }> = [
+  { id: 'chest', label: 'Chest' },
+  { id: 'back', label: 'Back & Lats' },
+  { id: 'shoulders', label: 'Shoulders' },
+  { id: 'arms', label: 'Arms' },
+  { id: 'quads', label: 'Quads' },
+  { id: 'glutes', label: 'Glutes' },
+  { id: 'hamstrings', label: 'Hamstrings' },
+  { id: 'core', label: 'Core & Abs' },
+  { id: 'fullbody', label: 'Full Body' },
+  { id: 'cardio', label: 'Cardio' },
+];
+
+const MUSCLE_LABEL_MAP: Record<CoreMuscleId, string> = Object.fromEntries(
+  MUSCLE_FILTERS.map((m) => [m.id, m.label])
+) as Record<CoreMuscleId, string>;
+
+function matchMusclesInToken(token: string): CoreMuscleId[] {
+  const t = token.toLowerCase();
+  const hits: CoreMuscleId[] = [];
+  if (/\b(chest|pec)\b/.test(t)) hits.push('chest');
+  if (/\b(back|lats?|mid-back|upper back|lower back|posterior)\b/.test(t)) hits.push('back');
+  if (/\b(shoulders?|delts?|rotator)\b/.test(t)) hits.push('shoulders');
+  if (/\b(arms?|triceps?|biceps?|forearms?)\b/.test(t)) hits.push('arms');
+  if (/\b(quads?|legs?)\b/.test(t)) hits.push('quads');
+  if (/\b(glutes?|hips?|inner thighs?)\b/.test(t)) hits.push('glutes');
+  if (/\b(hamstrings?)\b/.test(t)) hits.push('hamstrings');
+  if (/\b(abs?|core|obliques?|rotational|golf|thoracic|spine)\b/.test(t)) hits.push('core');
+  if (/\b(full body)\b/.test(t)) hits.push('fullbody');
+  if (/\b(aerobic|endurance|cardio|low-impact|recovery)\b/.test(t)) hits.push('cardio');
+  return hits;
+}
+
+function getTargetedMuscles(exercise: Exercise): CoreMuscleId[] {
+  const ordered: CoreMuscleId[] = [];
+  const add = (id: CoreMuscleId) => {
+    if (!ordered.includes(id)) ordered.push(id);
+  };
+
+  const tokens = exercise.muscleGroup.split(/[·,/&]+/);
+  for (const token of tokens) {
+    for (const m of matchMusclesInToken(token)) {
+      add(m);
+    }
+  }
+
+  if (ordered.length === 0) {
+    if (exercise.category === 'core') add('core');
+    else if (exercise.category === 'cardio') add('cardio');
+    else if (exercise.category === 'crosstraining') add('fullbody');
+  }
+
+  return ordered;
+}
+
+function getPrimaryTargetedMuscle(exercise: Exercise): MuscleFilterId {
+  return getTargetedMuscles(exercise)[0] || 'all';
+}
 
 interface ReplaceExerciseSheetProps {
   currentExercise: Exercise;
@@ -81,9 +154,14 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
   onCreateExercise,
   onClose,
 }) => {
+  const initialMuscleFilter = useMemo(
+    () => getPrimaryTargetedMuscle(currentExercise),
+    [currentExercise]
+  );
+
   const [mode, setMode] = useState<'browse' | 'create'>('browse');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
+  const [activeFilter, setActiveFilter] = useState<MuscleFilterId>(initialMuscleFilter);
   const [swapBoth, setSwapBoth] = useState(defaultSwapBoth);
   const [saveToPlan, setSaveToPlan] = useState(false);
 
@@ -123,6 +201,27 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
     [recommendedSwaps]
   );
 
+  const exerciseMusclesMap = useMemo(() => {
+    const map = new Map<string, CoreMuscleId[]>();
+    for (const ex of Object.values(allExercises)) {
+      map.set(ex.id, getTargetedMuscles(ex));
+    }
+    return map;
+  }, [allExercises]);
+
+  const matchesSearch = (ex: Exercise, q: string) => {
+    if (!q) return true;
+    const muscles = exerciseMusclesMap.get(ex.id) || [];
+    const muscleLabels = muscles.map((m) => MUSCLE_LABEL_MAP[m].toLowerCase()).join(' ');
+    return (
+      ex.name.toLowerCase().includes(q) ||
+      ex.muscleGroup.toLowerCase().includes(q) ||
+      muscleLabels.includes(q) ||
+      ex.gymZone.toLowerCase().includes(q) ||
+      ex.category.toLowerCase().includes(q)
+    );
+  };
+
   const sortedLibrary = useMemo(() => {
     const prefRank = (id: string) => {
       const p = prefs[id];
@@ -136,40 +235,87 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
     return Object.values(allExercises)
       .filter((ex) => {
         if (ex.id === currentExercise.id) return false;
-        if (activeFilter === 'recommended' && !recommendedIds.has(ex.id)) return false;
-        if (activeFilter === 'custom' && !ex.isCustom) return false;
-        if (
-          activeFilter !== 'all' &&
-          activeFilter !== 'recommended' &&
-          activeFilter !== 'custom' &&
-          ex.category !== activeFilter
-        ) {
-          return false;
+        if (activeFilter === 'custom') {
+          if (!ex.isCustom) return false;
+        } else if (activeFilter !== 'all') {
+          const muscles = exerciseMusclesMap.get(ex.id) || [];
+          const isRecOnInitialMuscle =
+            activeFilter === initialMuscleFilter && recommendedIds.has(ex.id);
+          if (!muscles.includes(activeFilter) && !isRecOnInitialMuscle) return false;
         }
-        if (!q) return true;
-        return (
-          ex.name.toLowerCase().includes(q) ||
-          ex.muscleGroup.toLowerCase().includes(q) ||
-          ex.gymZone.toLowerCase().includes(q) ||
-          ex.category.toLowerCase().includes(q)
-        );
+        return matchesSearch(ex, q);
       })
       .sort((a, b) => {
-        // Custom + Liked boosted, Disliked pushed down, then alphabetical
+        // When filtering by a specific muscle, rank exercises where it is the PRIMARY target first
+        if (activeFilter !== 'all' && activeFilter !== 'custom') {
+          const aPrimary = (exerciseMusclesMap.get(a.id)?.[0] === activeFilter) ? 1 : 0;
+          const bPrimary = (exerciseMusclesMap.get(b.id)?.[0] === activeFilter) ? 1 : 0;
+          if (aPrimary !== bPrimary) return bPrimary - aPrimary;
+        }
         const pDiff = prefRank(b.id) - prefRank(a.id);
         if (pDiff !== 0) return pDiff;
         if (Boolean(a.isCustom) !== Boolean(b.isCustom)) return a.isCustom ? -1 : 1;
         return a.name.localeCompare(b.name);
       });
-  }, [allExercises, currentExercise.id, activeFilter, recommendedIds, searchQuery, prefs]);
+  }, [
+    allExercises,
+    currentExercise.id,
+    activeFilter,
+    initialMuscleFilter,
+    recommendedIds,
+    exerciseMusclesMap,
+    searchQuery,
+    prefs,
+  ]);
 
-  const showRecommendedSection =
-    activeFilter === 'all' && !searchQuery.trim() && recommendedSwaps.length > 0;
+  const allMusclesSearchCount = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || activeFilter === 'all') return 0;
+    return Object.values(allExercises).filter(
+      (ex) => ex.id !== currentExercise.id && matchesSearch(ex, q)
+    ).length;
+  }, [allExercises, currentExercise.id, searchQuery, activeFilter, exerciseMusclesMap]);
+
+  const visibleRecommendedSwaps = useMemo(() => {
+    if (searchQuery.trim() || activeFilter === 'custom') return [];
+    if (activeFilter === 'all' || activeFilter === initialMuscleFilter) {
+      return recommendedSwaps;
+    }
+    return recommendedSwaps.filter((ex) =>
+      (exerciseMusclesMap.get(ex.id) || []).includes(activeFilter)
+    );
+  }, [searchQuery, activeFilter, initialMuscleFilter, recommendedSwaps, exerciseMusclesMap]);
+
+  const showRecommendedSection = visibleRecommendedSwaps.length > 0;
 
   const otherExercises = useMemo(() => {
     if (!showRecommendedSection) return sortedLibrary;
-    return sortedLibrary.filter((ex) => !recommendedIds.has(ex.id));
-  }, [showRecommendedSection, sortedLibrary, recommendedIds]);
+    const shownRecIds = new Set(visibleRecommendedSwaps.map((r) => r.id));
+    return sortedLibrary.filter((ex) => !shownRecIds.has(ex.id));
+  }, [showRecommendedSection, sortedLibrary, visibleRecommendedSwaps]);
+
+  // Put the current exercise's primary targeted muscle first among muscle pills for quick visibility
+  const orderedMusclePills = useMemo(() => {
+    const pills: Array<{ id: MuscleFilterId; label: string; isTarget?: boolean }> = [
+      { id: 'all', label: 'All' },
+    ];
+    if (initialMuscleFilter !== 'all' && initialMuscleFilter !== 'custom') {
+      pills.push({
+        id: initialMuscleFilter,
+        label: MUSCLE_LABEL_MAP[initialMuscleFilter],
+        isTarget: true,
+      });
+    }
+    for (const m of MUSCLE_FILTERS) {
+      if (m.id !== initialMuscleFilter) {
+        pills.push({ id: m.id, label: m.label });
+      }
+    }
+    if (hasCustomExercises) {
+      pills.push({ id: 'custom', label: 'Custom' });
+    }
+    return pills;
+  }, [initialMuscleFilter, hasCustomExercises]);
 
   const showBothWeights = isPartnerMode && swapBoth;
   const usesWeight = newLoggingType === 'weight_reps' || newLoggingType === 'weight_time';
@@ -488,36 +634,57 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
               )}
             </div>
 
-            {/* Category Filter Pills */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  ...(recommendedSwaps.length > 0
-                    ? [{ id: 'recommended', label: `Recommended (${recommendedSwaps.length})` }]
-                    : []),
-                  ...(hasCustomExercises ? [{ id: 'custom', label: 'Custom' }] : []),
-                  { id: 'strength', label: 'Strength' },
-                  { id: 'core', label: 'Core & Abs' },
-                  { id: 'crosstraining', label: 'Cross-Training' },
-                  { id: 'cardio', label: 'Cardio' },
-                ] as Array<{ id: FilterTab; label: string }>
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`pill ${activeFilter === tab.id ? 'pill-accent' : ''}`}
+            {/* Targeted Muscle Filter Pills */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <span
+                  className="xsmall muted"
                   style={{
-                    cursor: 'pointer',
-                    padding: '5px 10px',
-                    fontSize: 11,
-                    borderColor: activeFilter === tab.id ? 'var(--accent)' : undefined,
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    fontSize: 10.5,
                   }}
-                  onClick={() => setActiveFilter(tab.id)}
                 >
-                  {tab.label}
-                </button>
-              ))}
+                  Filter by Targeted Muscle
+                </span>
+                {activeFilter !== 'all' && (
+                  <button
+                    type="button"
+                    className="xsmall"
+                    style={{ color: 'var(--accent)', fontWeight: 700, fontSize: 11 }}
+                    onClick={() => setActiveFilter('all')}
+                  >
+                    Show All ({Object.keys(allExercises).length - 1})
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {orderedMusclePills.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`pill ${activeFilter === tab.id ? 'pill-accent' : ''}`}
+                    style={{
+                      cursor: 'pointer',
+                      padding: '5px 10px',
+                      fontSize: 11,
+                      borderColor: activeFilter === tab.id ? 'var(--accent)' : undefined,
+                    }}
+                    onClick={() => setActiveFilter(tab.id)}
+                  >
+                    {tab.label}
+                    {tab.isTarget ? ' · Target' : ''}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Exercise Results List */}
@@ -537,18 +704,22 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
                   >
                     <Sparkles size={11} color="var(--accent)" /> Recommended Swaps
                   </div>
-                  {recommendedSwaps.map(renderExerciseOption)}
-                  <div
-                    className="xsmall muted"
-                    style={{
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      marginTop: 6,
-                    }}
-                  >
-                    All Pre-Loaded Exercises ({otherExercises.length})
-                  </div>
+                  {visibleRecommendedSwaps.map(renderExerciseOption)}
+                  {otherExercises.length > 0 && (
+                    <div
+                      className="xsmall muted"
+                      style={{
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        marginTop: 6,
+                      }}
+                    >
+                      {activeFilter === 'all'
+                        ? `All Pre-Loaded Exercises (${otherExercises.length})`
+                        : `More ${MUSCLE_LABEL_MAP[activeFilter as CoreMuscleId]} Exercises (${otherExercises.length})`}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -558,25 +729,58 @@ export const ReplaceExerciseSheet: React.FC<ReplaceExerciseSheetProps> = ({
                 !showRecommendedSection && (
                   <div className="card-subtle" style={{ textAlign: 'center', padding: 18 }}>
                     <div className="small" style={{ fontWeight: 700, marginBottom: 4 }}>
-                      No matching exercises found
+                      No matching exercises
+                      {activeFilter !== 'all' && activeFilter !== 'custom'
+                        ? ` for ${MUSCLE_LABEL_MAP[activeFilter]}`
+                        : ''}
                     </div>
-                    <div className="xsmall muted" style={{ marginBottom: 10 }}>
-                      Want to add “{searchQuery.trim()}” as a new custom exercise?
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      style={{ minHeight: 38, fontSize: 12.5 }}
-                      onClick={() => {
-                        if (searchQuery.trim()) setNewName(searchQuery.trim());
-                        setMode('create');
-                      }}
-                    >
-                      <Plus size={14} /> Create “{searchQuery.trim() || 'New Exercise'}”
-                    </button>
+                    {allMusclesSearchCount > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ minHeight: 38, fontSize: 12.5 }}
+                          onClick={() => setActiveFilter('all')}
+                        >
+                          Search All Muscles ({allMusclesSearchCount} match
+                          {allMusclesSearchCount === 1 ? '' : 'es'})
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="xsmall muted" style={{ marginBottom: 10 }}>
+                          Want to add “{searchQuery.trim() || 'this move'}” as a new custom exercise?
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ minHeight: 38, fontSize: 12.5 }}
+                          onClick={() => {
+                            if (searchQuery.trim()) setNewName(searchQuery.trim());
+                            setMode('create');
+                          }}
+                        >
+                          <Plus size={14} /> Create “{searchQuery.trim() || 'New Exercise'}”
+                        </button>
+                      </>
+                    )}
                   </div>
                 )
               )}
+
+              {searchQuery.trim() &&
+                activeFilter !== 'all' &&
+                sortedLibrary.length > 0 &&
+                allMusclesSearchCount > sortedLibrary.length && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ minHeight: 36, fontSize: 12, marginTop: 4 }}
+                    onClick={() => setActiveFilter('all')}
+                  >
+                    Show all {allMusclesSearchCount} matches across all muscles
+                  </button>
+                )}
             </div>
           </>
         ) : (
