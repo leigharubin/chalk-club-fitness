@@ -9,6 +9,7 @@ import {
   GitFork,
   Info,
   MapPin,
+  PlayCircle,
   Plus,
   Sparkles,
   Trash2,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { EXERCISES } from '../data/exercises';
 import { getTemplateById } from '../data/workouts';
+import { ExerciseDemoViewer } from './ExerciseDemoViewer';
 import {
   ActiveExerciseState,
   ActiveSession,
@@ -579,17 +581,35 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                   )}
                 </div>
 
-                <h3
+                <button
+                  type="button"
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 17,
-                    fontWeight: 700,
-                    margin: 0,
-                    lineHeight: 1.25,
+                    textAlign: 'left',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: 0,
                   }}
+                  onClick={() =>
+                    setExpandedCoachIds((prev) => ({
+                      ...prev,
+                      [exState.instanceId]: !coachExpanded,
+                    }))
+                  }
                 >
-                  {exDef.name}
-                </h3>
+                  <h3
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: 17,
+                      fontWeight: 700,
+                      margin: 0,
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    {exDef.name}
+                  </h3>
+                  <PlayCircle size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+                </button>
 
                 {/* Subtle split station pairing hint */}
                 {session.isPartnerMode && exState.isDiverged && leightonExDef && kiniExDef && (
@@ -654,7 +674,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               </div>
             )}
 
-            {/* Smart Coach Progression Banner + Expandable Form Guide */}
+            {/* Smart Coach Progression Banner + Expandable Form GIF & Guide */}
             <div className="coach-drawer">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -692,8 +712,8 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     }))
                   }
                 >
-                  <Info size={13} />
-                  {coachExpanded ? 'Hide Guide' : 'Setup & Why'}
+                  {coachExpanded ? <Info size={13} /> : <PlayCircle size={13} />}
+                  {coachExpanded ? 'Hide Demo' : 'Form GIF & Guide'}
                 </button>
               </div>
 
@@ -708,7 +728,13 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               </div>
 
               {coachExpanded && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                  <ExerciseDemoViewer
+                    exerciseId={exDef.id}
+                    exerciseName={exDef.name}
+                    compact
+                  />
+
                   <div>
                     <div className="xsmall" style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: 2 }}>
                       Why this is in {viewingProfile.name}’s workout:

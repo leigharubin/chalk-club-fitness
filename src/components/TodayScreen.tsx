@@ -9,6 +9,7 @@ import {
   Users,
   MapPin,
   GitFork,
+  PlayCircle,
 } from 'lucide-react';
 import { EXERCISES } from '../data/exercises';
 import {
@@ -19,12 +20,14 @@ import {
 import {
   ActiveSession,
   CompletedWorkout,
+  Exercise,
   PrescribedExercise,
   ProfileId,
   ProfileSettings,
   WorkoutTemplate,
 } from '../types';
 import { getWeeklyStreak } from '../utils/coach';
+import { ExerciseDetailSheet } from './ExerciseDemoViewer';
 
 interface TodayScreenProps {
   activeProfile: ProfileId;
@@ -69,6 +72,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   // Default to Train Together (Partner Mode) since Leighton & Kini train together and only diverge where needed
   const [partnerMode, setPartnerMode] = useState(true);
   const [previewTemplate, setPreviewTemplate] = useState<WorkoutTemplate | null>(null);
+  const [detailExercise, setDetailExercise] = useState<{
+    exercise: Exercise;
+    profileId: ProfileId;
+  } | null>(null);
 
   const profile = profiles[activeProfile];
   const otherProfile = profiles[activeProfile === 'leighton' ? 'kini' : 'leighton'];
@@ -284,20 +291,33 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           {recommendedWorkout.summary}
         </p>
 
-        {/* Quick Exercise Highlights */}
+        {/* Quick Exercise Highlights (tap any to see form GIF!) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
           {recommendedWorkout.exercises.slice(0, 5).map((item) => {
             const ex = EXERCISES[item.exerciseId];
             if (!ex) return null;
             return (
-              <span key={item.exerciseId} className="pill" style={{ fontSize: 11 }}>
-                {item.tag === 'Weighted Abs' || item.tag === 'Functional Core' ? '🔥 ' : ''}
+              <button
+                key={item.exerciseId}
+                type="button"
+                className="pill"
+                style={{ fontSize: 11, cursor: 'pointer' }}
+                onClick={() => setDetailExercise({ exercise: ex, profileId: activeProfile })}
+              >
+                <PlayCircle size={11} color="var(--accent)" />
                 {ex.name}
-              </span>
+              </button>
             );
           })}
           {recommendedWorkout.exercises.length > 5 && (
-            <span className="pill">+{recommendedWorkout.exercises.length - 5} more</span>
+            <button
+              type="button"
+              className="pill"
+              style={{ cursor: 'pointer' }}
+              onClick={() => setPreviewTemplate(recommendedWorkout)}
+            >
+              +{recommendedWorkout.exercises.length - 5} more
+            </button>
           )}
         </div>
 
@@ -443,7 +463,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="xsmall muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Warm-Up ({previewTemplate.warmup.length} steps) + Station Breakdown
+                Warm-Up ({previewTemplate.warmup.length} steps) · Tap Any Move for Form GIF
               </div>
 
               {previewRows.map((row, idx) => {
@@ -456,15 +476,30 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
                   if (isShared && lEx && row.l && row.k) {
                     return (
-                      <div key={row.slot} className="card-subtle" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <button
+                        key={row.slot}
+                        type="button"
+                        className="card-subtle"
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                          width: '100%',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => setDetailExercise({ exercise: lEx, profileId: activeProfile })}
+                      >
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
                             <span className="pill pill-partner" style={{ fontSize: 10, padding: '1px 6px' }}>
                               Together
                             </span>
                             <span style={{ fontWeight: 700, fontSize: 13 }}>
                               {idx + 1}. {lEx.name}
                             </span>
+                            <PlayCircle size={13} color="var(--accent)" />
                           </div>
                           <div className="xsmall muted">{lEx.chalkZone}</div>
                         </div>
@@ -476,7 +511,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                             K: {row.k.sets}×{row.k.repsLabel}
                           </div>
                         </div>
-                      </div>
+                      </button>
                     );
                   }
 
@@ -484,7 +519,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                     <div
                       key={row.slot}
                       className="card-subtle"
-                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span className="pill" style={{ fontSize: 10, padding: '1px 7px' }}>
@@ -493,24 +528,52 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         <span className="xsmall muted">Station #{idx + 1}</span>
                       </div>
                       {lEx && row.l && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                          <span className="xsmall" style={{ fontWeight: 700 }}>
-                            <span style={{ color: 'var(--lime)' }}>Leighton:</span> {lEx.name}
+                        <button
+                          type="button"
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            width: '100%',
+                            textAlign: 'left',
+                          }}
+                          onClick={() => setDetailExercise({ exercise: lEx, profileId: 'leighton' })}
+                        >
+                          <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <PlayCircle size={13} color="var(--lime)" style={{ flexShrink: 0 }} />
+                            <span>
+                              <span style={{ color: 'var(--lime)' }}>Leighton:</span> {lEx.name}
+                            </span>
                           </span>
                           <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
                             {row.l.sets}×{row.l.repsLabel}
                           </span>
-                        </div>
+                        </button>
                       )}
                       {kEx && row.k && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                          <span className="xsmall" style={{ fontWeight: 700 }}>
-                            <span style={{ color: 'var(--coral)' }}>Kini:</span> {kEx.name}
+                        <button
+                          type="button"
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            width: '100%',
+                            textAlign: 'left',
+                          }}
+                          onClick={() => setDetailExercise({ exercise: kEx, profileId: 'kini' })}
+                        >
+                          <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <PlayCircle size={13} color="var(--coral)" style={{ flexShrink: 0 }} />
+                            <span>
+                              <span style={{ color: 'var(--coral)' }}>Kini:</span> {kEx.name}
+                            </span>
                           </span>
                           <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
                             {row.k.sets}×{row.k.repsLabel}
                           </span>
-                        </div>
+                        </button>
                       )}
                     </div>
                   );
@@ -522,14 +585,27 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 const ex = EXERCISES[item.exerciseId];
                 if (!ex) return null;
                 return (
-                  <div
+                  <button
                     key={`${item.exerciseId}-${idx}`}
+                    type="button"
                     className="card-subtle"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => setDetailExercise({ exercise: ex, profileId: activeProfile })}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>
-                        {idx + 1}. {ex.name}
+                      <div style={{ fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span>
+                          {idx + 1}. {ex.name}
+                        </span>
+                        <PlayCircle size={13} color="var(--accent)" />
                       </div>
                       <div className="xsmall muted" style={{ marginTop: 2 }}>
                         {ex.chalkZone}
@@ -545,7 +621,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         </div>
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -591,6 +667,15 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Exercise Demo GIF Modal */}
+      {detailExercise && (
+        <ExerciseDetailSheet
+          exercise={detailExercise.exercise}
+          profileId={detailExercise.profileId}
+          onClose={() => setDetailExercise(null)}
+        />
       )}
     </div>
   );
