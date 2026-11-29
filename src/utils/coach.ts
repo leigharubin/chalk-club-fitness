@@ -7,11 +7,25 @@ import {
   CompletedWorkout,
   DifficultyRating,
   Exercise,
+  ExercisePreference,
   LoggedSet,
   ProfileId,
   ProfileSettings,
   WorkoutTemplate,
 } from '../types';
+
+export function getAllExercises(
+  customExercises?: Record<string, Exercise>
+): Record<string, Exercise> {
+  if (!customExercises || Object.keys(customExercises).length === 0) {
+    return EXERCISES;
+  }
+  return { ...EXERCISES, ...customExercises };
+}
+
+export function getOverrideKey(templateId: string, slot: number): string {
+  return `${templateId}::${slot}`;
+}
 
 export interface ExerciseRecommendation {
   suggestedWeight: number;
@@ -274,19 +288,27 @@ export function getRecommendationForExercise(
   };
 }
 
+function preferenceRank(pref?: ExercisePreference): number {
+  if (pref === 'liked') return 2;
+  if (pref === 'disliked') return 0;
+  return 1;
+}
+
 export function resolveAvailableExercise(
   exerciseId: string,
-  disabledEquipmentIds: string[]
+  disabledEquipmentIds: string[],
+  customExercises?: Record<string, Exercise>
 ): Exercise {
-  const primary = EXERCISES[exerciseId];
+  const all = getAllExercises(customExercises);
+  const primary = all[exerciseId];
   if (!primary) {
-    return Object.values(EXERCISES)[0];
+    return Object.values(all)[0];
   }
   if (!disabledEquipmentIds.includes(primary.equipmentId)) {
     return primary;
   }
   for (const swapId of primary.swaps) {
-    const swap = EXERCISES[swapId];
+    const swap = all[swapId];
     if (swap && !disabledEquipmentIds.includes(swap.equipmentId)) {
       return swap;
     }
@@ -294,15 +316,142 @@ export function resolveAvailableExercise(
   return primary;
 }
 
+export interface ResolvedExerciseResult {
+  exercise: Exercise;
+  reason?: 'override' | 'disliked_swap' | 'liked_boost' | 'equipment_swap';
+}
+
+/**
+ * Resolves the best exercise for a workout slot given explicit plan overrides,
+ * disabled gym equipment, and the user's Like / Dislike preferences.
+ * - Explicit overrides win first.
+ * - Disliked exercises are automatically swapped for the top compatible alternative.
+ * - Liked compatible swaps are rotated in more often (2 of every 3 sessions) when the default is neutral.
+ */
+export function resolveExerciseForProfile(params: {
+  templateId: string;
+  slot: number;
+  prescribedExerciseId: string;
+  profile: ProfileSettings;
+  disabledEquipmentIds: string[];
+  customExercises?: Record<string, Exercise>;
+  exerciseOverrides?: Record<string, string>;
+  completedWorkoutCount: number;
+  usedExerciseIds?: Set<string>;
+}): ResolvedExerciseResult {
+  const {
+    templateId,
+    slot,
+    prescribedExerciseId,
+    profile,
+    disabledEquipmentIds,
+    customExercises,
+    exerciseOverrides,
+    completedWorkoutCount,
+    usedExerciseIds,
+  } = params;
+
+  const all = getAllExercises(customExercises);
+  const prefs = profile.exercisePreferences || {};
+  const overrideId = exerciseOverrides?.[getOverrideKey(templateId, slot)];
+
+  // 1. Explicit user replacement override for this slot
+  if (overrideId && all[overrideId]) {
+    const overrideEx = all[overrideId];
+    if (!disabledEquipmentIds.includes(overrideEx.equipmentId)) {
+      return { exercise: overrideEx, reason: 'override' };
+    }
+  }
+
+  const base = all[prescribedExerciseId] || Object.values(all)[0];
+  const baseDisabled = disabledEquipmentIds.includes(base.equipmentId);
+  const basePref = prefs[base.id];
+
+  // Collect compatible swaps (plus reverse swaps where another exercise lists `base.id` as a swap)
+  const compatibleIds = new Set<string>(base.swaps);
+  for (const candidate of Object.values(all)) {
+    if (candidate.id !== base.id && candidate.swaps.includes(base.id)) {
+      compatibleIds.add(candidate.id);
+    }
+  }
+
+  const availableSwaps = Array.from(compatibleIds)
+    .map((id) => all[id])
+    .filter(
+      (ex): ex is Exercise =>
+        Boolean(ex) &&
+        !disabledEquipmentIds.includes(ex.equipmentId) &&
+        !(usedExerciseIds && usedExerciseIds.has(ex.id))
+    )
+    .sort((a, b) => preferenceRank(prefs[b.id]) - preferenceRank(prefs[a.id]));
+
+  // 2. If base equipment is disabled, pick best available swap (favoring liked, avoiding disliked)
+  if (baseDisabled) {
+    if (availableSwaps.length > 0) {
+      return { exercise: availableSwaps[0], reason: 'equipment_swap' };
+    }
+    return { exercise: base };
+  }
+
+  // 3. If user disliked the prescribed exercise, automatically swap to a non-disliked alternative
+  if (basePref === 'disliked') {
+    const preferredAlt = availableSwaps.find((ex) => prefs[ex.id] !== 'disliked');
+    if (preferredAlt) {
+      return { exercise: preferredAlt, reason: 'disliked_swap' };
+    }
+    // Fallback: any enabled exercise in the same category not disliked or already used
+    const categoryAlt = Object.values(all)
+      .filter(
+        (ex) =>
+          ex.id !== base.id &&
+          ex.category === base.category &&
+          ex.loggingType === base.loggingType &&
+          !disabledEquipmentIds.includes(ex.equipmentId) &&
+          prefs[ex.id] !== 'disliked' &&
+          !(usedExerciseIds && usedExerciseIds.has(ex.id))
+      )
+      .sort((a, b) => preferenceRank(prefs[b.id]) - preferenceRank(prefs[a.id]))[0];
+    if (categoryAlt) {
+      return { exercise: categoryAlt, reason: 'disliked_swap' };
+    }
+    return { exercise: base };
+  }
+
+  // 4. If user liked the prescribed exercise, always keep it
+  if (basePref === 'liked') {
+    return { exercise: base };
+  }
+
+  // 5. Base is neutral: if a compatible swap is liked, feature it more often (2 of every 3 cycles)
+  const likedSwap = availableSwaps.find((ex) => prefs[ex.id] === 'liked');
+  if (likedSwap && completedWorkoutCount % 3 !== 2) {
+    return { exercise: likedSwap, reason: 'liked_boost' };
+  }
+
+  return { exercise: base };
+}
+
 export function getAvailableSwaps(
   exerciseId: string,
-  disabledEquipmentIds: string[]
+  disabledEquipmentIds: string[],
+  customExercises?: Record<string, Exercise>,
+  preferences?: Record<string, ExercisePreference>
 ): Exercise[] {
-  const ex = EXERCISES[exerciseId];
+  const all = getAllExercises(customExercises);
+  const ex = all[exerciseId];
   if (!ex) return [];
-  const swaps = ex.swaps
-    .map((id) => EXERCISES[id])
-    .filter((s): s is Exercise => Boolean(s));
+
+  const swapIds = new Set<string>(ex.swaps);
+  for (const candidate of Object.values(all)) {
+    if (candidate.id !== exerciseId && candidate.swaps.includes(exerciseId)) {
+      swapIds.add(candidate.id);
+    }
+  }
+
+  const swaps = Array.from(swapIds)
+    .map((id) => all[id])
+    .filter((s): s is Exercise => Boolean(s))
+    .sort((a, b) => preferenceRank(preferences?.[b.id]) - preferenceRank(preferences?.[a.id]));
 
   const enabledSwaps = swaps.filter((s) => !disabledEquipmentIds.includes(s.equipmentId));
   return enabledSwaps.length > 0 ? enabledSwaps : swaps;
@@ -332,13 +481,18 @@ export function createActiveSession(
   isPartnerMode: boolean,
   profiles: Record<ProfileId, ProfileSettings>,
   history: CompletedWorkout[],
-  disabledEquipmentIds: string[]
+  disabledEquipmentIds: string[],
+  customExercises?: Record<string, Exercise>,
+  exerciseOverrides?: Record<string, string>
 ): ActiveSession {
   const participants: ProfileId[] = isPartnerMode
     ? primaryProfile === 'leighton'
       ? ['leighton', 'kini']
       : ['kini', 'leighton']
     : [primaryProfile];
+
+  const leightonCompletedCount = history.filter((w) => w.profileId === 'leighton').length;
+  const kiniCompletedCount = history.filter((w) => w.profileId === 'kini').length;
 
   const paired =
     template.owner !== 'partner' ? getPairedTemplatesForDay(template.dayNumber) : {};
@@ -354,6 +508,9 @@ export function createActiveSession(
       ])
     ).sort((a, b) => a - b);
 
+    const usedL = new Set<string>();
+    const usedK = new Set<string>();
+
     exercises = slotNums.map((slot, index) => {
       const lPrescribed = paired.leighton!.exercises.find(
         (e, i) => (e.syncSlot ?? i + 1) === slot
@@ -363,14 +520,33 @@ export function createActiveSession(
       );
 
       const fallbackPrescribed = lPrescribed || kPrescribed!;
-      const lEx = resolveAvailableExercise(
-        (lPrescribed || fallbackPrescribed).exerciseId,
-        disabledEquipmentIds
-      );
-      const kEx = resolveAvailableExercise(
-        (kPrescribed || fallbackPrescribed).exerciseId,
-        disabledEquipmentIds
-      );
+      const lResolved = resolveExerciseForProfile({
+        templateId: paired.leighton!.id,
+        slot,
+        prescribedExerciseId: (lPrescribed || fallbackPrescribed).exerciseId,
+        profile: profiles.leighton,
+        disabledEquipmentIds,
+        customExercises,
+        exerciseOverrides,
+        completedWorkoutCount: leightonCompletedCount,
+        usedExerciseIds: usedL,
+      });
+      const kResolved = resolveExerciseForProfile({
+        templateId: paired.kini!.id,
+        slot,
+        prescribedExerciseId: (kPrescribed || fallbackPrescribed).exerciseId,
+        profile: profiles.kini,
+        disabledEquipmentIds,
+        customExercises,
+        exerciseOverrides,
+        completedWorkoutCount: kiniCompletedCount,
+        usedExerciseIds: usedK,
+      });
+
+      const lEx = lResolved.exercise;
+      const kEx = kResolved.exercise;
+      if (lPrescribed) usedL.add(lEx.id);
+      if (kPrescribed) usedK.add(kEx.id);
 
       const onlyProfile: ProfileId | undefined =
         lPrescribed && !kPrescribed
@@ -385,8 +561,27 @@ export function createActiveSession(
 
       const isDiverged = !onlyProfile && lEx.id !== kEx.id;
 
+      const lNote =
+        lResolved.reason === 'disliked_swap'
+          ? 'Auto-swapped in based on your exercise preferences.'
+          : lResolved.reason === 'liked_boost'
+          ? 'Boosted into today’s workout because you liked this move!'
+          : lResolved.reason === 'override'
+          ? undefined
+          : lPrescribed?.coachNote?.leighton;
+
+      const kNote =
+        kResolved.reason === 'disliked_swap'
+          ? 'Auto-swapped in based on your exercise preferences.'
+          : kResolved.reason === 'liked_boost'
+          ? 'Boosted into today’s workout because you liked this move!'
+          : kResolved.reason === 'override'
+          ? undefined
+          : kPrescribed?.coachNote?.kini;
+
       return {
         instanceId: `${template.id}-slot-${slot}-${index}-${Date.now()}`,
+        syncSlot: slot,
         exerciseId: primaryEx.id,
         exerciseIdByProfile: {
           leighton: lEx.id,
@@ -412,8 +607,8 @@ export function createActiveSession(
         },
         restSeconds: primaryPrescribed.restSeconds ?? primaryEx.defaultRestSeconds,
         coachNote: {
-          leighton: lPrescribed?.coachNote?.leighton,
-          kini: kPrescribed?.coachNote?.kini,
+          leighton: lNote,
+          kini: kNote,
         },
         setsByProfile: {
           leighton: lPrescribed
@@ -440,18 +635,50 @@ export function createActiveSession(
       };
     });
   } else {
-    // Partner Special (100% shared identical stations)
+    // Partner Special (shared stations, respecting overrides & preferences)
+    const usedL = new Set<string>();
+    const usedK = new Set<string>();
+
     exercises = template.exercises.map((prescribed, index) => {
-      const resolved = resolveAvailableExercise(prescribed.exerciseId, disabledEquipmentIds);
+      const slot = prescribed.syncSlot ?? index + 1;
+      const lRes = resolveExerciseForProfile({
+        templateId: template.id,
+        slot,
+        prescribedExerciseId: prescribed.exerciseId,
+        profile: profiles.leighton,
+        disabledEquipmentIds,
+        customExercises,
+        exerciseOverrides,
+        completedWorkoutCount: leightonCompletedCount,
+        usedExerciseIds: usedL,
+      });
+      const kRes = resolveExerciseForProfile({
+        templateId: template.id,
+        slot,
+        prescribedExerciseId: prescribed.exerciseId,
+        profile: profiles.kini,
+        disabledEquipmentIds,
+        customExercises,
+        exerciseOverrides,
+        completedWorkoutCount: kiniCompletedCount,
+        usedExerciseIds: usedK,
+      });
+      const lEx = lRes.exercise;
+      const kEx = kRes.exercise;
+      usedL.add(lEx.id);
+      usedK.add(kEx.id);
+      const primaryEx = primaryProfile === 'leighton' ? lEx : kEx;
+
       return {
         instanceId: `${template.id}-ex-${index}-${Date.now()}`,
-        exerciseId: resolved.id,
+        syncSlot: slot,
+        exerciseId: primaryEx.id,
         exerciseIdByProfile: {
-          leighton: resolved.id,
-          kini: resolved.id,
+          leighton: lEx.id,
+          kini: kEx.id,
         },
         originalExerciseId: prescribed.exerciseId,
-        isDiverged: false,
+        isDiverged: lEx.id !== kEx.id,
         tag: prescribed.tag,
         tagByProfile: {
           leighton: prescribed.tag,
@@ -467,18 +694,18 @@ export function createActiveSession(
           leighton: prescribed.targetReps,
           kini: prescribed.targetReps,
         },
-        restSeconds: prescribed.restSeconds ?? resolved.defaultRestSeconds,
+        restSeconds: prescribed.restSeconds ?? primaryEx.defaultRestSeconds,
         coachNote: prescribed.coachNote,
         setsByProfile: {
           leighton: buildPrefilledSets(
-            resolved,
+            lEx,
             profiles.leighton,
             prescribed.sets,
             prescribed.targetReps,
             history
           ),
           kini: buildPrefilledSets(
-            resolved,
+            kEx,
             profiles.kini,
             prescribed.sets,
             prescribed.targetReps,
@@ -575,8 +802,10 @@ export interface PersonalRecord {
 
 export function getPersonalRecords(
   history: CompletedWorkout[],
-  profileId: ProfileId
+  profileId: ProfileId,
+  customExercises?: Record<string, Exercise>
 ): PersonalRecord[] {
+  const all = getAllExercises(customExercises);
   const list = getProfileHistory(history, profileId);
   const map = new Map<string, PersonalRecord>();
 
@@ -591,7 +820,7 @@ export function getPersonalRecords(
           s.weight > existing.bestWeight ||
           (s.weight === existing.bestWeight && s.reps > existing.repsAtBest)
         ) {
-          const exDef = EXERCISES[exLog.exerciseId];
+          const exDef = all[exLog.exerciseId];
           map.set(exLog.exerciseId, {
             exerciseId: exLog.exerciseId,
             exerciseName: exLog.exerciseName,

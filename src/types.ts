@@ -4,6 +4,8 @@ export type ThemeMode = 'dark' | 'light';
 
 export type DifficultyRating = 'too_easy' | 'just_right' | 'tough' | 'too_heavy';
 
+export type ExercisePreference = 'liked' | 'disliked';
+
 export type ExerciseCategory = 'strength' | 'core' | 'crosstraining' | 'cardio' | 'mobility';
 
 export type LoggingType =
@@ -36,6 +38,7 @@ export interface Exercise {
   setupTips: string[];
   why: Record<ProfileId, string>;
   swaps: string[];
+  isCustom?: boolean;
 }
 
 export interface PrescribedExercise {
@@ -79,6 +82,7 @@ export interface ProfileSettings {
   soreSpotsNote: string;
   nextRotationIndex: number; // 0..4
   customStartWeights: Record<string, number>;
+  exercisePreferences?: Record<string, ExercisePreference>;
 }
 
 export interface LoggedSet {
@@ -92,6 +96,7 @@ export interface LoggedSet {
 
 export interface ActiveExerciseState {
   instanceId: string;
+  syncSlot?: number;
   exerciseId: string; // primary fallback ID
   exerciseIdByProfile: Record<ProfileId, string>;
   originalExerciseId: string;
@@ -160,6 +165,8 @@ export interface AppState {
   theme: ThemeMode;
   profiles: Record<ProfileId, ProfileSettings>;
   disabledEquipmentIds: string[];
+  customExercises: Record<string, Exercise>;
+  exerciseOverrides: Record<string, string>; // key: `${templateId}::${slot}` -> exerciseId
   history: CompletedWorkout[];
   activeSession: ActiveSession | null;
   hasSampleData: boolean;

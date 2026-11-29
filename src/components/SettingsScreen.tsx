@@ -7,12 +7,16 @@ import {
   RotateCcw,
   Sparkles,
   Sun,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
   Upload,
   User,
+  X,
 } from 'lucide-react';
 import { GYM_EQUIPMENT } from '../data/equipment';
-import { EXERCISES } from '../data/exercises';
-import { AppState, ProfileId, ProfileSettings, ThemeMode } from '../types';
+import { AppState, ExercisePreference, ProfileId, ProfileSettings, ThemeMode } from '../types';
+import { getAllExercises } from '../utils/coach';
 import { exportBackupJson, parseBackupJson } from '../utils/storage';
 
 interface SettingsScreenProps {
@@ -20,6 +24,13 @@ interface SettingsScreenProps {
   onUpdateProfile: (profileId: ProfileId, updates: Partial<ProfileSettings>) => void;
   onToggleEquipment: (equipmentId: string) => void;
   onSetTheme: (theme: ThemeMode) => void;
+  onSetExercisePreference: (
+    profileId: ProfileId,
+    exerciseId: string,
+    preference: ExercisePreference | undefined
+  ) => void;
+  onDeleteCustomExercise: (exerciseId: string) => void;
+  onClearAllOverrides: () => void;
   onLoadSampleData: () => void;
   onClearSampleData: () => void;
   onImportState: (nextState: AppState) => void;
@@ -49,6 +60,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onUpdateProfile,
   onToggleEquipment,
   onSetTheme,
+  onSetExercisePreference,
+  onDeleteCustomExercise,
+  onClearAllOverrides,
   onLoadSampleData,
   onClearSampleData,
   onImportState,
@@ -60,6 +74,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const profile = state.profiles[editingProfileId];
+  const allExercises = getAllExercises(state.customExercises);
+  const profilePrefs = profile.exercisePreferences || {};
+  const likedIds = Object.entries(profilePrefs)
+    .filter(([, p]) => p === 'liked')
+    .map(([id]) => id);
+  const dislikedIds = Object.entries(profilePrefs)
+    .filter(([, p]) => p === 'disliked')
+    .map(([id]) => id);
+  const customList = Object.values(state.customExercises || {});
+  const overrideCount = Object.keys(state.exerciseOverrides || {}).length;
 
   const flashStatus = (msg: string) => {
     setStatusMessage(msg);
@@ -202,7 +226,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {BENCHMARK_LIFTS[editingProfileId].map((exId) => {
-              const ex = EXERCISES[exId];
+              const ex = allExercises[exId];
               if (!ex) return null;
               const val =
                 typeof profile.customStartWeights[exId] === 'number'
@@ -244,6 +268,135 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             })}
           </div>
         </div>
+      </div>
+
+      {/* Exercise Preferences, Custom Moves & Saved Swaps */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <ThumbsUp size={15} color="var(--accent)" />
+            <span style={{ fontWeight: 700, fontSize: 15 }}>
+              {profile.name}’s Exercise Preferences
+            </span>
+          </div>
+          {overrideCount > 0 && (
+            <button
+              type="button"
+              className="xsmall"
+              style={{ color: 'var(--accent)', fontWeight: 700 }}
+              onClick={() => {
+                onClearAllOverrides();
+                flashStatus('Reset saved plan replacements back to defaults.');
+              }}
+            >
+              Reset {overrideCount} saved swap{overrideCount === 1 ? '' : 's'}
+            </button>
+          )}
+        </div>
+        <p className="xsmall muted" style={{ margin: 0 }}>
+          Liked exercises are boosted in future sessions; disliked ones are automatically swapped out. Tap any chip below to clear it.
+        </p>
+
+        {likedIds.length === 0 && dislikedIds.length === 0 ? (
+          <div className="card-subtle xsmall muted">
+            No likes or dislikes saved for {profile.name} yet—tap 👍 or 👎 on any exercise during a workout or preview!
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {likedIds.length > 0 && (
+              <div>
+                <div className="xsmall" style={{ fontWeight: 700, color: 'var(--success)', marginBottom: 5 }}>
+                  Liked · Show More ({likedIds.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {likedIds.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="pill"
+                      style={{
+                        cursor: 'pointer',
+                        background: 'var(--success-soft)',
+                        borderColor: 'var(--success)',
+                        color: 'var(--success)',
+                        fontSize: 11,
+                      }}
+                      onClick={() => onSetExercisePreference(editingProfileId, id, undefined)}
+                    >
+                      <ThumbsUp size={10} /> {allExercises[id]?.name || id} <X size={10} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {dislikedIds.length > 0 && (
+              <div>
+                <div className="xsmall" style={{ fontWeight: 700, color: 'var(--danger)', marginBottom: 5 }}>
+                  Disliked · Auto-Swap ({dislikedIds.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {dislikedIds.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="pill"
+                      style={{
+                        cursor: 'pointer',
+                        background: 'var(--danger-soft)',
+                        borderColor: 'var(--danger)',
+                        color: 'var(--danger)',
+                        fontSize: 11,
+                      }}
+                      onClick={() => onSetExercisePreference(editingProfileId, id, undefined)}
+                    >
+                      <ThumbsDown size={10} /> {allExercises[id]?.name || id} <X size={10} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {customList.length > 0 && (
+          <>
+            <div className="divider" />
+            <div>
+              <div className="xsmall" style={{ fontWeight: 700, marginBottom: 6 }}>
+                Custom Exercises ({customList.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {customList.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="card-subtle"
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{ex.name}</div>
+                      <div className="xsmall muted">
+                        {ex.muscleGroup} · {ex.gymZone}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Delete custom exercise ${ex.name}`}
+                      style={{ width: 30, height: 30, color: 'var(--danger)' }}
+                      onClick={() => {
+                        onDeleteCustomExercise(ex.id);
+                        flashStatus(`Removed custom exercise "${ex.name}".`);
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Gym Equipment Manager */}

@@ -1,7 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MapPin, PlayCircle, RefreshCw, Sparkles, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  MapPin,
+  PlayCircle,
+  RefreshCw,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  X,
+} from 'lucide-react';
 import { EXERCISE_MEDIA, getGifFallbackUrl } from '../data/exerciseMedia';
-import { Exercise, ProfileId } from '../types';
+import { Exercise, ExercisePreference, ProfileId } from '../types';
 import { isGifLoaded, markGifLoaded, preloadGifUrl } from '../utils/gifPreloader';
 
 interface ExerciseDemoViewerProps {
@@ -267,12 +276,18 @@ const ExerciseDemoViewerInner: React.FC<ExerciseDemoViewerProps> = ({
 interface ExerciseDetailSheetProps {
   exercise: Exercise;
   profileId: ProfileId;
+  preference?: ExercisePreference;
+  onSetPreference?: (pref: ExercisePreference | undefined) => void;
+  onRequestReplace?: () => void;
   onClose: () => void;
 }
 
 export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
   exercise,
   profileId,
+  preference,
+  onSetPreference,
+  onRequestReplace,
   onClose,
 }) => {
   const profileName = profileId === 'leighton' ? 'Leighton' : 'Kini';
@@ -282,9 +297,16 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
       <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <span className="pill pill-accent" style={{ marginBottom: 6 }}>
-              <Sparkles size={11} /> {exercise.muscleGroup}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+              <span className="pill pill-accent">
+                <Sparkles size={11} /> {exercise.muscleGroup}
+              </span>
+              {exercise.isCustom && (
+                <span className="pill" style={{ fontSize: 10 }}>
+                  Custom
+                </span>
+              )}
+            </div>
             <h3 className="section-title" style={{ fontSize: 19 }}>
               {exercise.name}
             </h3>
@@ -310,6 +332,55 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
 
         <ExerciseDemoViewer exerciseId={exercise.id} exerciseName={exercise.name} />
 
+        {onSetPreference && (
+          <div className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <div className="xsmall" style={{ fontWeight: 700 }}>
+                  How often should this appear for {profileName}?
+                </div>
+                <div className="xsmall muted" style={{ fontSize: 11 }}>
+                  {preference === 'liked'
+                    ? 'Liked — featured more often in future workouts.'
+                    : preference === 'disliked'
+                    ? 'Disliked — automatically swapped out in future workouts.'
+                    : 'Like to see it more often, or Dislike to swap it out automatically.'}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{
+                  minHeight: 38,
+                  fontSize: 12.5,
+                  background: preference === 'liked' ? 'var(--success-soft)' : undefined,
+                  borderColor: preference === 'liked' ? 'var(--success)' : undefined,
+                  color: preference === 'liked' ? 'var(--success)' : undefined,
+                }}
+                onClick={() => onSetPreference(preference === 'liked' ? undefined : 'liked')}
+              >
+                <ThumbsUp size={14} /> {preference === 'liked' ? 'Liked' : 'Like · Show More'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{
+                  minHeight: 38,
+                  fontSize: 12.5,
+                  background: preference === 'disliked' ? 'var(--danger-soft)' : undefined,
+                  borderColor: preference === 'disliked' ? 'var(--danger)' : undefined,
+                  color: preference === 'disliked' ? 'var(--danger)' : undefined,
+                }}
+                onClick={() => onSetPreference(preference === 'disliked' ? undefined : 'disliked')}
+              >
+                <ThumbsDown size={14} /> {preference === 'disliked' ? 'Disliked' : 'Dislike · Show Less'}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div>
             <div className="xsmall" style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: 2 }}>
@@ -334,9 +405,21 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
           </div>
         </div>
 
-        <button type="button" className="btn-primary" onClick={onClose}>
-          Got It
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {onRequestReplace && (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ flex: 1 }}
+              onClick={onRequestReplace}
+            >
+              <ArrowLeftRight size={15} /> Replace
+            </button>
+          )}
+          <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={onClose}>
+            Got It
+          </button>
+        </div>
       </div>
     </div>
   );

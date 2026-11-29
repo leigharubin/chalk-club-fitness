@@ -270,7 +270,6 @@ input[type='number'] {
 /* ================= MAIN CONTENT ================= */
 .main-content {
   position: relative;
-  z-index: 1;
   flex: 1;
   padding: 16px 16px 110px;
   display: flex;

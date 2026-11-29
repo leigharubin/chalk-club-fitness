@@ -12,6 +12,8 @@ export function getDefaultAppState(): AppState {
     theme: 'dark',
     profiles: INITIAL_PROFILES,
     disabledEquipmentIds: [],
+    customExercises: {},
+    exerciseOverrides: {},
     history: [],
     activeSession: null,
     hasSampleData: false,
@@ -21,12 +23,14 @@ export function getDefaultAppState(): AppState {
 export function loadAppState(): AppState {
   try {
     let raw = window.localStorage.getItem(STORAGE_KEY);
+    let migratedFromLegacy = false;
     if (!raw) {
       const legacyKey = Object.keys(window.localStorage).find((k) =>
         k.endsWith('_club_williamsburg_v1')
       );
       if (legacyKey) {
         raw = window.localStorage.getItem(legacyKey);
+        migratedFromLegacy = Boolean(raw);
       }
     }
     if (!raw) return getDefaultAppState();
@@ -37,15 +41,27 @@ export function loadAppState(): AppState {
     const mergedLeighton = {
       ...defaults.profiles.leighton,
       ...(parsed.profiles?.leighton || {}),
+      goalSummary: migratedFromLegacy
+        ? defaults.profiles.leighton.goalSummary
+        : parsed.profiles?.leighton?.goalSummary || defaults.profiles.leighton.goalSummary,
       customStartWeights: {
         ...(parsed.profiles?.leighton?.customStartWeights || {}),
+      },
+      exercisePreferences: {
+        ...(parsed.profiles?.leighton?.exercisePreferences || {}),
       },
     };
     const mergedKini = {
       ...defaults.profiles.kini,
       ...(parsed.profiles?.kini || {}),
+      goalSummary: migratedFromLegacy
+        ? defaults.profiles.kini.goalSummary
+        : parsed.profiles?.kini?.goalSummary || defaults.profiles.kini.goalSummary,
       customStartWeights: {
         ...(parsed.profiles?.kini?.customStartWeights || {}),
+      },
+      exercisePreferences: {
+        ...(parsed.profiles?.kini?.exercisePreferences || {}),
       },
     };
 
@@ -68,6 +84,14 @@ export function loadAppState(): AppState {
       disabledEquipmentIds: Array.isArray(parsed.disabledEquipmentIds)
         ? parsed.disabledEquipmentIds
         : [],
+      customExercises:
+        parsed.customExercises && typeof parsed.customExercises === 'object'
+          ? parsed.customExercises
+          : {},
+      exerciseOverrides:
+        parsed.exerciseOverrides && typeof parsed.exerciseOverrides === 'object'
+          ? parsed.exerciseOverrides
+          : {},
       history: Array.isArray(parsed.history) ? parsed.history : [],
       activeSession: isOldSchema ? null : parsed.activeSession ?? null,
     };
@@ -109,9 +133,29 @@ export function parseBackupJson(raw: string): AppState | null {
       ...defaults,
       ...candidate,
       schemaVersion: CURRENT_SCHEMA_VERSION,
+      customExercises:
+        candidate.customExercises && typeof candidate.customExercises === 'object'
+          ? candidate.customExercises
+          : {},
+      exerciseOverrides:
+        candidate.exerciseOverrides && typeof candidate.exerciseOverrides === 'object'
+          ? candidate.exerciseOverrides
+          : {},
       profiles: {
-        leighton: { ...defaults.profiles.leighton, ...(candidate.profiles.leighton || {}) },
-        kini: { ...defaults.profiles.kini, ...(candidate.profiles.kini || {}) },
+        leighton: {
+          ...defaults.profiles.leighton,
+          ...(candidate.profiles.leighton || {}),
+          exercisePreferences: {
+            ...(candidate.profiles.leighton?.exercisePreferences || {}),
+          },
+        },
+        kini: {
+          ...defaults.profiles.kini,
+          ...(candidate.profiles.kini || {}),
+          exercisePreferences: {
+            ...(candidate.profiles.kini?.exercisePreferences || {}),
+          },
+        },
       },
     };
   } catch {

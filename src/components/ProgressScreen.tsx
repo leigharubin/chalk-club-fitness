@@ -10,7 +10,7 @@ import {
   Users,
   Trash2,
 } from 'lucide-react';
-import { CompletedWorkout, ProfileId, ProfileSettings } from '../types';
+import { CompletedWorkout, Exercise, ProfileId, ProfileSettings } from '../types';
 import {
   formatRatingLabel,
   getCalendarGrid,
@@ -24,6 +24,7 @@ interface ProgressScreenProps {
   activeProfile: ProfileId;
   profiles: Record<ProfileId, ProfileSettings>;
   history: CompletedWorkout[];
+  customExercises: Record<string, Exercise>;
   hasSampleData: boolean;
   onLoadSampleData: () => void;
   onClearSampleData: () => void;
@@ -34,6 +35,7 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
   activeProfile,
   profiles,
   history,
+  customExercises,
   hasSampleData,
   onLoadSampleData,
   onClearSampleData,
@@ -49,8 +51,8 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
     [history, activeProfile]
   );
   const prs = useMemo(
-    () => getPersonalRecords(history, activeProfile),
-    [history, activeProfile]
+    () => getPersonalRecords(history, activeProfile, customExercises),
+    [history, activeProfile, customExercises]
   );
   const calendarCells = useMemo(
     () => getCalendarGrid(history, activeProfile, 28),

@@ -12,25 +12,29 @@ import {
   PlayCircle,
   Plus,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Trophy,
   Users,
   Wind,
 } from 'lucide-react';
-import { EXERCISES } from '../data/exercises';
-import { getTemplateById } from '../data/workouts';
+import { getPairedTemplatesForDay, getTemplateById } from '../data/workouts';
 import { ExerciseDemoViewer } from './ExerciseDemoViewer';
+import { ReplaceExerciseSheet } from './ReplaceExerciseSheet';
 import {
   ActiveExerciseState,
   ActiveSession,
   CompletedWorkout,
   DifficultyRating,
+  Exercise,
+  ExercisePreference,
   ProfileId,
   ProfileSettings,
 } from '../types';
 import {
   buildPrefilledSets,
-  getAvailableSwaps,
+  getAllExercises,
   getRecommendationForExercise,
 } from '../utils/coach';
 import { preloadExerciseGifs } from '../utils/gifPreloader';
@@ -41,11 +45,19 @@ interface ActiveWorkoutScreenProps {
   profiles: Record<ProfileId, ProfileSettings>;
   history: CompletedWorkout[];
   disabledEquipmentIds: string[];
+  customExercises: Record<string, Exercise>;
   onUpdateSession: (next: ActiveSession) => void;
   onFinishSession: () => void;
   onDiscardSession: () => void;
   onStartRestTimer: (seconds: number, exerciseName: string) => void;
   onGoToToday: () => void;
+  onCreateExercise: (exercise: Exercise) => void;
+  onSetExerciseOverride: (templateId: string, slot: number, exerciseId: string | null) => void;
+  onSetExercisePreference: (
+    profileId: ProfileId,
+    exerciseId: string,
+    preference: ExercisePreference | undefined
+  ) => void;
 }
 
 const RATING_OPTIONS: { value: DifficultyRating; label: string }[] = [
@@ -79,12 +91,17 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
   profiles,
   history,
   disabledEquipmentIds,
+  customExercises,
   onUpdateSession,
   onFinishSession,
   onDiscardSession,
   onStartRestTimer,
   onGoToToday,
+  onCreateExercise,
+  onSetExerciseOverride,
+  onSetExercisePreference,
 }) => {
+  const allExercises = getAllExercises(customExercises);
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
   const [warmupOpen, setWarmupOpen] = useState(true);
   const [cooldownOpen, setCooldownOpen] = useState(false);
@@ -230,7 +247,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     setId: string
   ) => {
     const exId = getExerciseIdForProfile(exState, profileId);
-    const exDef = EXERCISES[exId];
+    const exDef = allExercises[exId];
     const targetSet = exState.setsByProfile[profileId].find((s) => s.id === setId);
     const becomingComplete = targetSet ? !targetSet.completed : false;
 
@@ -287,13 +304,21 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     }));
   };
 
-  const handleSwapExercise = (instanceId: string, forProfile: ProfileId, newExerciseId: string) => {
-    const newEx = EXERCISES[newExerciseId];
+  const handleSwapExercise = (
+    instanceId: string,
+    forProfile: ProfileId,
+    newExerciseId: string,
+    options: { swapBoth: boolean; saveToPlan: boolean },
+    createdExercise?: Exercise
+  ) => {
+    const newEx = createdExercise || allExercises[newExerciseId];
     if (!newEx) return;
+
+    const targetExState = session.exercises.find((e) => e.instanceId === instanceId);
+    const swapBoth =
+      options.swapBoth && session.isPartnerMode && !targetExState?.onlyProfile;
+
     updateExercise(instanceId, (ex) => {
-      // If it's a shared Together station in Partner Mode, swap BOTH profiles so they stay together!
-      // If it's already a Split Station or Solo finisher, swap only the viewing person's exercise!
-      const swapBoth = session.isPartnerMode && !ex.isDiverged && !ex.onlyProfile;
       if (swapBoth) {
         const setCountL = ex.setsByProfile.leighton.length || 3;
         const setCountK = ex.setsByProfile.kini.length || 3;
@@ -303,6 +328,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
           exerciseIdByProfile: { leighton: newEx.id, kini: newEx.id },
           isDiverged: false,
           restSeconds: newEx.defaultRestSeconds,
+          coachNote: undefined,
           setsByProfile: {
             leighton: buildPrefilledSets(
               newEx,
@@ -334,6 +360,9 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         exerciseId: forProfile === session.primaryProfile ? newEx.id : ex.exerciseId,
         exerciseIdByProfile: nextByProfile,
         isDiverged: !ex.onlyProfile && nextByProfile.leighton !== nextByProfile.kini,
+        coachNote: ex.coachNote
+          ? { ...ex.coachNote, [forProfile]: undefined }
+          : undefined,
         setsByProfile: {
           ...ex.setsByProfile,
           [forProfile]: buildPrefilledSets(
@@ -350,6 +379,29 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         },
       };
     });
+
+    if (options.saveToPlan && targetExState) {
+      const slot =
+        targetExState.syncSlot ??
+        session.exercises.findIndex((e) => e.instanceId === instanceId) + 1;
+      const paired =
+        template && template.owner !== 'partner'
+          ? getPairedTemplatesForDay(template.dayNumber)
+          : {};
+      if (paired.leighton && paired.kini) {
+        if (swapBoth) {
+          onSetExerciseOverride(paired.leighton.id, slot, newEx.id);
+          onSetExerciseOverride(paired.kini.id, slot, newEx.id);
+        } else {
+          const targetTplId =
+            forProfile === 'leighton' ? paired.leighton.id : paired.kini.id;
+          onSetExerciseOverride(targetTplId, slot, newEx.id);
+        }
+      } else {
+        onSetExerciseOverride(session.templateId, slot, newEx.id);
+      }
+    }
+
     setSwapTarget(null);
   };
 
@@ -360,9 +412,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     swapTargetExState && swapTarget
       ? getExerciseIdForProfile(swapTargetExState, swapTarget.profileId)
       : null;
-  const swapOptions = swapCurrentExId
-    ? getAvailableSwaps(swapCurrentExId, disabledEquipmentIds)
-    : [];
+  const swapCurrentExercise = swapCurrentExId ? allExercises[swapCurrentExId] : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -512,11 +562,12 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         const viewingProfileId = getViewingProfile(exState);
         const viewingProfile = profiles[viewingProfileId];
         const viewingExId = getExerciseIdForProfile(exState, viewingProfileId);
-        const exDef = EXERCISES[viewingExId];
+        const exDef = allExercises[viewingExId];
         if (!exDef) return null;
 
-        const leightonExDef = EXERCISES[getExerciseIdForProfile(exState, 'leighton')];
-        const kiniExDef = EXERCISES[getExerciseIdForProfile(exState, 'kini')];
+        const leightonExDef = allExercises[getExerciseIdForProfile(exState, 'leighton')];
+        const kiniExDef = allExercises[getExerciseIdForProfile(exState, 'kini')];
+        const viewingPref = viewingProfile.exercisePreferences?.[exDef.id];
 
         const viewingSets = exState.setsByProfile[viewingProfileId] || [];
         const viewingRating = exState.ratingByProfile[viewingProfileId];
@@ -647,20 +698,110 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                 </div>
               </div>
 
-              {/* 1-tap Machine Taken Swapper */}
-              {exDef.swaps.length > 0 && (
+              {/* Like / Dislike + Replace Exercise Controls */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  aria-label={`Like ${exDef.name} (show more often)`}
+                  title="Like (show more often)"
+                  onClick={() =>
+                    onSetExercisePreference(
+                      viewingProfileId,
+                      exDef.id,
+                      viewingPref === 'liked' ? undefined : 'liked'
+                    )
+                  }
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background:
+                      viewingPref === 'liked' ? 'var(--success-soft)' : 'var(--surface-2)',
+                    border: `1px solid ${
+                      viewingPref === 'liked' ? 'var(--success)' : 'var(--border)'
+                    }`,
+                    color: viewingPref === 'liked' ? 'var(--success)' : 'var(--text-muted)',
+                  }}
+                >
+                  <ThumbsUp size={13} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Dislike ${exDef.name} (show less often)`}
+                  title="Dislike (auto-swap in future workouts)"
+                  onClick={() =>
+                    onSetExercisePreference(
+                      viewingProfileId,
+                      exDef.id,
+                      viewingPref === 'disliked' ? undefined : 'disliked'
+                    )
+                  }
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 10,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background:
+                      viewingPref === 'disliked' ? 'var(--danger-soft)' : 'var(--surface-2)',
+                    border: `1px solid ${
+                      viewingPref === 'disliked' ? 'var(--danger)' : 'var(--border)'
+                    }`,
+                    color: viewingPref === 'disliked' ? 'var(--danger)' : 'var(--text-muted)',
+                  }}
+                >
+                  <ThumbsDown size={13} />
+                </button>
                 <button
                   type="button"
                   className="btn-secondary"
-                  style={{ minHeight: 34, padding: '6px 9px', fontSize: 11, flexShrink: 0 }}
+                  style={{ minHeight: 32, padding: '5px 9px', fontSize: 11 }}
                   onClick={() =>
                     setSwapTarget({ instanceId: exState.instanceId, profileId: viewingProfileId })
                   }
                 >
-                  <ArrowLeftRight size={13} /> Swap
+                  <ArrowLeftRight size={12} /> Replace
                 </button>
-              )}
+              </div>
             </div>
+
+            {viewingPref === 'disliked' && (
+              <div
+                className="xsmall"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  background: 'var(--danger-soft)',
+                  color: 'var(--danger)',
+                  fontWeight: 600,
+                }}
+              >
+                <span>Disliked for {viewingProfile.name} — auto-swapped next time.</span>
+                <button
+                  type="button"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: 'var(--danger)',
+                    textDecoration: 'underline',
+                    flexShrink: 0,
+                  }}
+                  onClick={() =>
+                    setSwapTarget({ instanceId: exState.instanceId, profileId: viewingProfileId })
+                  }
+                >
+                  Replace now
+                </button>
+              </div>
+            )}
 
             {/* Partner Mode Inside-Card Switcher (hidden on solo-only finishers) */}
             {session.isPartnerMode && !exState.onlyProfile && (
@@ -1167,92 +1308,47 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         )}
       </div>
 
-      {/* Machine Is Taken — Swap Exercise Bottom Sheet */}
-      {swapTarget && swapTargetExState && (
-        <div className="sheet-backdrop" onClick={() => setSwapTarget(null)}>
-          <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
-            <div>
-              <span className="pill pill-accent" style={{ marginBottom: 6 }}>
-                Machine Swapper
-              </span>
-              <h3 className="section-title" style={{ fontSize: 19 }}>
-                Machine Taken? Swap It Instantly
-              </h3>
-              <p className="xsmall muted" style={{ margin: '4px 0 0' }}>
-                Same muscles targeted on other available equipment—with weights auto-calibrated for{' '}
-                {session.isPartnerMode && !swapTargetExState.isDiverged && !swapTargetExState.onlyProfile
-                  ? 'both Leighton & Kini'
-                  : profiles[swapTarget.profileId].name}.
-              </p>
-            </div>
-
-            <div className="divider" />
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {swapOptions.map((alt) => {
-                const recL = getRecommendationForExercise(
-                  alt,
-                  profiles.leighton,
-                  getTargetRepsForProfile(swapTargetExState, 'leighton'),
-                  history
-                );
-                const recK = getRecommendationForExercise(
-                  alt,
-                  profiles.kini,
-                  getTargetRepsForProfile(swapTargetExState, 'kini'),
-                  history
-                );
-                const showBothWeights =
-                  session.isPartnerMode &&
-                  !swapTargetExState.isDiverged &&
-                  !swapTargetExState.onlyProfile;
-
-                return (
-                  <button
-                    key={alt.id}
-                    type="button"
-                    className="rotation-card"
-                    onClick={() =>
-                      handleSwapExercise(swapTargetExState.instanceId, swapTarget.profileId, alt.id)
-                    }
-                  >
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{alt.name}</div>
-                      <div className="xsmall muted" style={{ marginTop: 2 }}>
-                        {alt.gymZone}
-                      </div>
-                      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                        {alt.loggingType !== 'bodyweight_reps' && (
-                          <>
-                            {(showBothWeights || swapTarget.profileId === 'leighton') && (
-                              <span className="pill pill-lime" style={{ fontSize: 10 }}>
-                                Leighton: {recL.suggestedWeight} lbs
-                              </span>
-                            )}
-                            {(showBothWeights || swapTarget.profileId === 'kini') && (
-                              <span className="pill pill-coral" style={{ fontSize: 10 }}>
-                                Kini: {recK.suggestedWeight} lbs
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <ArrowLeftRight size={16} color="var(--accent)" />
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              className="btn-ghost"
-              style={{ justifyContent: 'center' }}
-              onClick={() => setSwapTarget(null)}
-            >
-              Keep Current Exercise
-            </button>
-          </div>
-        </div>
+      {/* Replace Exercise Bottom Sheet (Browse Pre-Loaded or Create New) */}
+      {swapTarget && swapTargetExState && swapCurrentExercise && (
+        <ReplaceExerciseSheet
+          currentExercise={swapCurrentExercise}
+          allExercises={allExercises}
+          customExercises={customExercises}
+          disabledEquipmentIds={disabledEquipmentIds}
+          profiles={profiles}
+          targetProfileId={swapTarget.profileId}
+          targetRepsByProfile={{
+            leighton: getTargetRepsForProfile(swapTargetExState, 'leighton'),
+            kini: getTargetRepsForProfile(swapTargetExState, 'kini'),
+          }}
+          history={history}
+          isPartnerMode={session.isPartnerMode}
+          defaultSwapBoth={
+            session.isPartnerMode &&
+            !swapTargetExState.isDiverged &&
+            !swapTargetExState.onlyProfile
+          }
+          allowPartnerScopeToggle={session.isPartnerMode && !swapTargetExState.onlyProfile}
+          allowSaveToPlan={true}
+          planLabel={
+            session.dayNumber && session.dayNumber <= 5
+              ? `Day ${session.dayNumber} workouts`
+              : 'sessions of this workout'
+          }
+          onCreateExercise={(created) => {
+            onCreateExercise(created);
+          }}
+          onSelectExercise={(newExId, opts, created) => {
+            handleSwapExercise(
+              swapTargetExState.instanceId,
+              swapTarget.profileId,
+              newExId,
+              opts,
+              created
+            );
+          }}
+          onClose={() => setSwapTarget(null)}
+        />
       )}
     </div>
   );

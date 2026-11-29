@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeftRight,
   ChevronRight,
   Clock,
   Dumbbell,
   Flame,
   Play,
   Sparkles,
+  ThumbsUp,
   Users,
   GitFork,
   PlayCircle,
 } from 'lucide-react';
-import { EXERCISES } from '../data/exercises';
 import {
   getPairedTemplatesForDay,
   getPartnerTemplates,
@@ -20,45 +21,39 @@ import {
   ActiveSession,
   CompletedWorkout,
   Exercise,
+  ExercisePreference,
   PrescribedExercise,
   ProfileId,
   ProfileSettings,
   WorkoutTemplate,
 } from '../types';
-import { getWeeklyStreak } from '../utils/coach';
+import {
+  getAllExercises,
+  getWeeklyStreak,
+  resolveExerciseForProfile,
+  ResolvedExerciseResult,
+} from '../utils/coach';
 import { preloadExerciseGifs } from '../utils/gifPreloader';
 import { ExerciseDetailSheet } from './ExerciseDemoViewer';
+import { ReplaceExerciseSheet } from './ReplaceExerciseSheet';
 
 interface TodayScreenProps {
   activeProfile: ProfileId;
   profiles: Record<ProfileId, ProfileSettings>;
   history: CompletedWorkout[];
   activeSession: ActiveSession | null;
+  disabledEquipmentIds: string[];
+  customExercises: Record<string, Exercise>;
+  exerciseOverrides: Record<string, string>;
   onStartWorkout: (template: WorkoutTemplate, isPartnerMode: boolean) => void;
   onResumeWorkout: () => void;
-}
-
-function getSyncStatsForDay(dayNumber: number): { shared: number; split: number } | null {
-  const { leighton, kini } = getPairedTemplatesForDay(dayNumber);
-  if (!leighton || !kini) return null;
-  const slots = Array.from(
-    new Set([
-      ...leighton.exercises.map((e, i) => e.syncSlot ?? i + 1),
-      ...kini.exercises.map((e, i) => e.syncSlot ?? i + 1),
-    ])
-  );
-  let shared = 0;
-  let split = 0;
-  for (const slot of slots) {
-    const l = leighton.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
-    const k = kini.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
-    if (l && k && l.exerciseId === k.exerciseId) {
-      shared += 1;
-    } else {
-      split += 1;
-    }
-  }
-  return { shared, split };
+  onCreateExercise: (exercise: Exercise) => void;
+  onSetExerciseOverride: (templateId: string, slot: number, exerciseId: string | null) => void;
+  onSetExercisePreference: (
+    profileId: ProfileId,
+    exerciseId: string,
+    preference: ExercisePreference | undefined
+  ) => void;
 }
 
 export const TodayScreen: React.FC<TodayScreenProps> = ({
@@ -66,8 +61,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   profiles,
   history,
   activeSession,
+  disabledEquipmentIds,
+  customExercises,
+  exerciseOverrides,
   onStartWorkout,
   onResumeWorkout,
+  onCreateExercise,
+  onSetExerciseOverride,
+  onSetExercisePreference,
 }) => {
   // Default to Train Together (Partner Mode) since Leighton & Kini train together and only diverge where needed
   const [partnerMode, setPartnerMode] = useState(true);
@@ -75,7 +76,72 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [detailExercise, setDetailExercise] = useState<{
     exercise: Exercise;
     profileId: ProfileId;
+    replaceContext?: {
+      templateId: string;
+      slot: number;
+      isShared: boolean;
+      targetRepsByProfile: Record<ProfileId, number>;
+      pairedLeightonTemplateId?: string;
+      pairedKiniTemplateId?: string;
+    };
   } | null>(null);
+  const [replaceTarget, setReplaceTarget] = useState<{
+    exercise: Exercise;
+    profileId: ProfileId;
+    templateId: string;
+    slot: number;
+    isShared: boolean;
+    targetRepsByProfile: Record<ProfileId, number>;
+    pairedLeightonTemplateId?: string;
+    pairedKiniTemplateId?: string;
+  } | null>(null);
+
+  const allExercises = getAllExercises(customExercises);
+  const leightonCompletedCount = history.filter((w) => w.profileId === 'leighton').length;
+  const kiniCompletedCount = history.filter((w) => w.profileId === 'kini').length;
+
+  const resolveTemplateExercises = (tpl: WorkoutTemplate, profId: ProfileId) => {
+    const used = new Set<string>();
+    const count = profId === 'leighton' ? leightonCompletedCount : kiniCompletedCount;
+    return tpl.exercises.map((item, idx) => {
+      const slot = item.syncSlot ?? idx + 1;
+      const res = resolveExerciseForProfile({
+        templateId: tpl.id,
+        slot,
+        prescribedExerciseId: item.exerciseId,
+        profile: profiles[profId],
+        disabledEquipmentIds,
+        customExercises,
+        exerciseOverrides,
+        completedWorkoutCount: count,
+        usedExerciseIds: used,
+      });
+      used.add(res.exercise.id);
+      return { slot, item, resolved: res };
+    });
+  };
+
+  const getSyncStatsForDay = (dayNumber: number): { shared: number; split: number } | null => {
+    const { leighton, kini } = getPairedTemplatesForDay(dayNumber);
+    if (!leighton || !kini) return null;
+    const lList = resolveTemplateExercises(leighton, 'leighton');
+    const kList = resolveTemplateExercises(kini, 'kini');
+    const slots = Array.from(
+      new Set([...lList.map((e) => e.slot), ...kList.map((e) => e.slot)])
+    );
+    let shared = 0;
+    let split = 0;
+    for (const slot of slots) {
+      const l = lList.find((e) => e.slot === slot);
+      const k = kList.find((e) => e.slot === slot);
+      if (l && k && l.resolved.exercise.id === k.resolved.exercise.id) {
+        shared += 1;
+      } else {
+        split += 1;
+      }
+    }
+    return { shared, split };
+  };
 
   const profile = profiles[activeProfile];
   const otherProfile = profiles[activeProfile === 'leighton' ? 'kini' : 'leighton'];
@@ -83,6 +149,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const partnerSpecials = getPartnerTemplates();
   const nextIndex = profile.nextRotationIndex % rotation.length;
   const recommendedWorkout = rotation[nextIndex];
+  const recommendedResolved = resolveTemplateExercises(recommendedWorkout, activeProfile);
   const streak = getWeeklyStreak(history, activeProfile);
 
   const isDayOneKickoff = streak.totalWorkouts === 0 && recommendedWorkout.dayNumber === 1;
@@ -91,8 +158,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   type PreviewRow = {
     slot: number;
     l?: PrescribedExercise;
+    lResolved?: ResolvedExerciseResult;
+    lTemplateId?: string;
     k?: PrescribedExercise;
+    kResolved?: ResolvedExerciseResult;
+    kTemplateId?: string;
     single?: PrescribedExercise;
+    singleResolved?: ResolvedExerciseResult;
+    singleTemplateId?: string;
   };
 
   // Build preview rows (paired when Partner Mode is ON and template is a Day 1-5 synced workout)
@@ -104,32 +177,42 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         : {};
 
     if (paired.leighton && paired.kini) {
+      const lList = resolveTemplateExercises(paired.leighton, 'leighton');
+      const kList = resolveTemplateExercises(paired.kini, 'kini');
       const slots = Array.from(
-        new Set([
-          ...paired.leighton.exercises.map((e, i) => e.syncSlot ?? i + 1),
-          ...paired.kini.exercises.map((e, i) => e.syncSlot ?? i + 1),
-        ])
+        new Set([...lList.map((e) => e.slot), ...kList.map((e) => e.slot)])
       ).sort((a, b) => a - b);
 
       return slots.map((slot) => {
-        const l = paired.leighton!.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
-        const k = paired.kini!.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
-        return { slot, l, k };
+        const lEntry = lList.find((e) => e.slot === slot);
+        const kEntry = kList.find((e) => e.slot === slot);
+        return {
+          slot,
+          l: lEntry?.item,
+          lResolved: lEntry?.resolved,
+          lTemplateId: paired.leighton!.id,
+          k: kEntry?.item,
+          kResolved: kEntry?.resolved,
+          kTemplateId: paired.kini!.id,
+        };
       });
     }
 
-    return previewTemplate.exercises.map((item, idx) => ({
-      slot: idx + 1,
-      l: previewTemplate.owner === 'kini' ? undefined : item,
-      k: previewTemplate.owner === 'leighton' ? undefined : item,
-      single: item,
+    const singleList = resolveTemplateExercises(previewTemplate, activeProfile);
+    return singleList.map((entry) => ({
+      slot: entry.slot,
+      l: previewTemplate.owner === 'kini' ? undefined : entry.item,
+      k: previewTemplate.owner === 'leighton' ? undefined : entry.item,
+      single: entry.item,
+      singleResolved: entry.resolved,
+      singleTemplateId: previewTemplate.id,
     }));
   })();
 
   // Idle-preload the top 5 recommended exercise highlight GIFs on the Today card
-  const recommendedHighlightKey = recommendedWorkout.exercises
+  const recommendedHighlightKey = recommendedResolved
     .slice(0, 5)
-    .map((item) => item.exerciseId)
+    .map((entry) => entry.resolved.exercise.id)
     .join(',');
 
   useEffect(() => {
@@ -139,7 +222,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
   // When a workout preview sheet opens, warm its exercise GIFs immediately
   const previewExerciseKey = previewRows
-    .flatMap((row) => [row.single?.exerciseId, row.l?.exerciseId, row.k?.exerciseId])
+    .flatMap((row) => [
+      row.singleResolved?.exercise.id,
+      row.lResolved?.exercise.id,
+      row.kResolved?.exercise.id,
+    ])
     .filter((id): id is string => Boolean(id))
     .join(',');
 
@@ -313,21 +400,46 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           {recommendedWorkout.summary}
         </p>
 
-        {/* Quick Exercise Highlights (tap any to see form GIF!) */}
+        {/* Quick Exercise Highlights (tap any to see form GIF, like/dislike, or replace!) */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-          {recommendedWorkout.exercises.slice(0, 5).map((item) => {
-            const ex = EXERCISES[item.exerciseId];
-            if (!ex) return null;
+          {recommendedResolved.slice(0, 5).map((entry) => {
+            const ex = entry.resolved.exercise;
+            const pref = profile.exercisePreferences?.[ex.id];
+            const paired = getPairedTemplatesForDay(recommendedWorkout.dayNumber);
+            const isSharedSlot = Boolean(
+              partnerMode &&
+                paired.leighton &&
+                paired.kini &&
+                paired.leighton.exercises.find((e, i) => (e.syncSlot ?? i + 1) === entry.slot) &&
+                paired.kini.exercises.find((e, i) => (e.syncSlot ?? i + 1) === entry.slot)
+            );
             return (
               <button
-                key={item.exerciseId}
+                key={`${entry.slot}-${ex.id}`}
                 type="button"
                 className="pill"
                 style={{ fontSize: 11, cursor: 'pointer' }}
-                onClick={() => setDetailExercise({ exercise: ex, profileId: activeProfile })}
+                onClick={() =>
+                  setDetailExercise({
+                    exercise: ex,
+                    profileId: activeProfile,
+                    replaceContext: {
+                      templateId: recommendedWorkout.id,
+                      slot: entry.slot,
+                      isShared: isSharedSlot,
+                      targetRepsByProfile: {
+                        leighton: entry.item.targetReps,
+                        kini: entry.item.targetReps,
+                      },
+                      pairedLeightonTemplateId: paired.leighton?.id,
+                      pairedKiniTemplateId: paired.kini?.id,
+                    },
+                  })
+                }
               >
                 <PlayCircle size={11} color="var(--accent)" />
                 {ex.name}
+                {pref === 'liked' && <ThumbsUp size={10} color="var(--success)" />}
               </button>
             );
           })}
@@ -491,29 +603,58 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               {previewRows.map((row, idx) => {
                 // Paired Partner Mode view
                 if (partnerMode && previewTemplate.owner !== 'partner') {
-                  const lEx = row.l ? EXERCISES[row.l.exerciseId] : undefined;
-                  const kEx = row.k ? EXERCISES[row.k.exerciseId] : undefined;
-                  const isShared = lEx && kEx && lEx.id === kEx.id;
+                  const lEx = row.lResolved?.exercise;
+                  const kEx = row.kResolved?.exercise;
+                  const isShared = Boolean(lEx && kEx && lEx.id === kEx.id);
                   const isSolo = !lEx || !kEx;
 
                   if (isShared && lEx && row.l && row.k) {
+                    const reasonBadge =
+                      row.lResolved?.reason === 'override' || row.kResolved?.reason === 'override'
+                        ? 'Replaced'
+                        : row.lResolved?.reason === 'liked_boost' ||
+                          row.kResolved?.reason === 'liked_boost'
+                        ? 'Liked Boost'
+                        : row.lResolved?.reason === 'disliked_swap' ||
+                          row.kResolved?.reason === 'disliked_swap'
+                        ? 'Auto-Swapped'
+                        : null;
+
+                    const sharedReplaceCtx = {
+                      templateId: activeProfile === 'leighton' ? row.lTemplateId! : row.kTemplateId!,
+                      slot: row.slot,
+                      isShared: true,
+                      targetRepsByProfile: {
+                        leighton: row.l.targetReps,
+                        kini: row.k.targetReps,
+                      },
+                      pairedLeightonTemplateId: row.lTemplateId,
+                      pairedKiniTemplateId: row.kTemplateId,
+                    };
+
                     return (
-                      <button
+                      <div
                         key={row.slot}
-                        type="button"
                         className="card-subtle"
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: 10,
+                          gap: 8,
                           width: '100%',
-                          textAlign: 'left',
-                          cursor: 'pointer',
                         }}
-                        onClick={() => setDetailExercise({ exercise: lEx, profileId: activeProfile })}
                       >
-                        <div>
+                        <button
+                          type="button"
+                          style={{ flex: 1, textAlign: 'left', minWidth: 0 }}
+                          onClick={() =>
+                            setDetailExercise({
+                              exercise: lEx,
+                              profileId: activeProfile,
+                              replaceContext: sharedReplaceCtx,
+                            })
+                          }
+                        >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
                             <span className="pill pill-partner" style={{ fontSize: 10, padding: '1px 6px' }}>
                               Together
@@ -522,18 +663,41 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                               {idx + 1}. {lEx.name}
                             </span>
                             <PlayCircle size={13} color="var(--accent)" />
+                            {reasonBadge && (
+                              <span className="pill pill-accent" style={{ fontSize: 9.5, padding: '1px 6px' }}>
+                                {reasonBadge}
+                              </span>
+                            )}
                           </div>
                           <div className="xsmall muted">{lEx.gymZone}</div>
-                        </div>
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--lime)' }}>
-                            L: {row.l.sets}×{row.l.repsLabel}
+                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <div style={{ textAlign: 'right' }}>
+                            <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--lime)' }}>
+                              L: {row.l.sets}×{row.l.repsLabel}
+                            </div>
+                            <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--coral)' }}>
+                              K: {row.k.sets}×{row.k.repsLabel}
+                            </div>
                           </div>
-                          <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--coral)' }}>
-                            K: {row.k.sets}×{row.k.repsLabel}
-                          </div>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 30, height: 30, borderRadius: 9 }}
+                            aria-label={`Replace ${lEx.name}`}
+                            title="Replace exercise"
+                            onClick={() =>
+                              setReplaceTarget({
+                                exercise: lEx,
+                                profileId: activeProfile,
+                                ...sharedReplaceCtx,
+                              })
+                            }
+                          >
+                            <ArrowLeftRight size={13} />
+                          </button>
                         </div>
-                      </button>
+                      </div>
                     );
                   }
 
@@ -549,81 +713,181 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         </span>
                         <span className="xsmall muted">Station #{idx + 1}</span>
                       </div>
-                      {lEx && row.l && (
-                        <button
-                          type="button"
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 8,
-                            width: '100%',
-                            textAlign: 'left',
-                          }}
-                          onClick={() => setDetailExercise({ exercise: lEx, profileId: 'leighton' })}
-                        >
-                          <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                            <PlayCircle size={13} color="var(--lime)" style={{ flexShrink: 0 }} />
-                            <span>
-                              <span style={{ color: 'var(--lime)' }}>Leighton:</span> {lEx.name}
+                      {lEx && row.l && row.lTemplateId && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <button
+                            type="button"
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              flex: 1,
+                              minWidth: 0,
+                              textAlign: 'left',
+                            }}
+                            onClick={() =>
+                              setDetailExercise({
+                                exercise: lEx,
+                                profileId: 'leighton',
+                                replaceContext: {
+                                  templateId: row.lTemplateId!,
+                                  slot: row.slot,
+                                  isShared: false,
+                                  targetRepsByProfile: {
+                                    leighton: row.l!.targetReps,
+                                    kini: row.k?.targetReps ?? row.l!.targetReps,
+                                  },
+                                  pairedLeightonTemplateId: row.lTemplateId,
+                                  pairedKiniTemplateId: row.kTemplateId,
+                                },
+                              })
+                            }
+                          >
+                            <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                              <PlayCircle size={13} color="var(--lime)" style={{ flexShrink: 0 }} />
+                              <span>
+                                <span style={{ color: 'var(--lime)' }}>Leighton:</span> {lEx.name}
+                              </span>
                             </span>
-                          </span>
-                          <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
-                            {row.l.sets}×{row.l.repsLabel}
-                          </span>
-                        </button>
+                            <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
+                              {row.l.sets}×{row.l.repsLabel}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0 }}
+                            aria-label={`Replace Leighton's ${lEx.name}`}
+                            title="Replace Leighton's exercise"
+                            onClick={() =>
+                              setReplaceTarget({
+                                exercise: lEx,
+                                profileId: 'leighton',
+                                templateId: row.lTemplateId!,
+                                slot: row.slot,
+                                isShared: false,
+                                targetRepsByProfile: {
+                                  leighton: row.l!.targetReps,
+                                  kini: row.k?.targetReps ?? row.l!.targetReps,
+                                },
+                                pairedLeightonTemplateId: row.lTemplateId,
+                                pairedKiniTemplateId: row.kTemplateId,
+                              })
+                            }
+                          >
+                            <ArrowLeftRight size={12} />
+                          </button>
+                        </div>
                       )}
-                      {kEx && row.k && (
-                        <button
-                          type="button"
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 8,
-                            width: '100%',
-                            textAlign: 'left',
-                          }}
-                          onClick={() => setDetailExercise({ exercise: kEx, profileId: 'kini' })}
-                        >
-                          <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                            <PlayCircle size={13} color="var(--coral)" style={{ flexShrink: 0 }} />
-                            <span>
-                              <span style={{ color: 'var(--coral)' }}>Kini:</span> {kEx.name}
+                      {kEx && row.k && row.kTemplateId && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <button
+                            type="button"
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              flex: 1,
+                              minWidth: 0,
+                              textAlign: 'left',
+                            }}
+                            onClick={() =>
+                              setDetailExercise({
+                                exercise: kEx,
+                                profileId: 'kini',
+                                replaceContext: {
+                                  templateId: row.kTemplateId!,
+                                  slot: row.slot,
+                                  isShared: false,
+                                  targetRepsByProfile: {
+                                    leighton: row.l?.targetReps ?? row.k!.targetReps,
+                                    kini: row.k!.targetReps,
+                                  },
+                                  pairedLeightonTemplateId: row.lTemplateId,
+                                  pairedKiniTemplateId: row.kTemplateId,
+                                },
+                              })
+                            }
+                          >
+                            <span className="xsmall" style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                              <PlayCircle size={13} color="var(--coral)" style={{ flexShrink: 0 }} />
+                              <span>
+                                <span style={{ color: 'var(--coral)' }}>Kini:</span> {kEx.name}
+                              </span>
                             </span>
-                          </span>
-                          <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
-                            {row.k.sets}×{row.k.repsLabel}
-                          </span>
-                        </button>
+                            <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
+                              {row.k.sets}×{row.k.repsLabel}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0 }}
+                            aria-label={`Replace Kini's ${kEx.name}`}
+                            title="Replace Kini's exercise"
+                            onClick={() =>
+                              setReplaceTarget({
+                                exercise: kEx,
+                                profileId: 'kini',
+                                templateId: row.kTemplateId!,
+                                slot: row.slot,
+                                isShared: false,
+                                targetRepsByProfile: {
+                                  leighton: row.l?.targetReps ?? row.k!.targetReps,
+                                  kini: row.k!.targetReps,
+                                },
+                                pairedLeightonTemplateId: row.lTemplateId,
+                                pairedKiniTemplateId: row.kTemplateId,
+                              })
+                            }
+                          >
+                            <ArrowLeftRight size={12} />
+                          </button>
+                        </div>
                       )}
                     </div>
                   );
                 }
 
                 // Single-profile preview view
-                const item = 'single' in row && row.single ? row.single : row.l || row.k;
-                if (!item) return null;
-                const ex = EXERCISES[item.exerciseId];
-                if (!ex) return null;
+                const item = row.single || row.l || row.k;
+                const ex = row.singleResolved?.exercise;
+                if (!item || !ex) return null;
+                const singleReplaceCtx = {
+                  templateId: row.singleTemplateId || previewTemplate.id,
+                  slot: row.slot,
+                  isShared: false,
+                  targetRepsByProfile: {
+                    leighton: item.targetReps,
+                    kini: item.targetReps,
+                  },
+                };
                 return (
-                  <button
-                    key={`${item.exerciseId}-${idx}`}
-                    type="button"
+                  <div
+                    key={`${ex.id}-${idx}`}
                     className="card-subtle"
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: 10,
+                      gap: 8,
                       width: '100%',
-                      textAlign: 'left',
-                      cursor: 'pointer',
                     }}
-                    onClick={() => setDetailExercise({ exercise: ex, profileId: activeProfile })}
                   >
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <button
+                      type="button"
+                      style={{ flex: 1, textAlign: 'left', minWidth: 0 }}
+                      onClick={() =>
+                        setDetailExercise({
+                          exercise: ex,
+                          profileId: activeProfile,
+                          replaceContext: singleReplaceCtx,
+                        })
+                      }
+                    >
+                      <div style={{ fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span>
                           {idx + 1}. {ex.name}
                         </span>
@@ -632,18 +896,36 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                       <div className="xsmall muted" style={{ marginTop: 2 }}>
                         {ex.gymZone}
                       </div>
-                    </div>
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div className="tabular" style={{ fontWeight: 700, fontSize: 12, color: 'var(--accent)' }}>
-                        {item.sets} × {item.repsLabel}
-                      </div>
-                      {item.tag && (
-                        <div className="xsmall muted" style={{ fontSize: 10 }}>
-                          {item.tag}
+                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                      <div style={{ textAlign: 'right' }}>
+                        <div className="tabular" style={{ fontWeight: 700, fontSize: 12, color: 'var(--accent)' }}>
+                          {item.sets} × {item.repsLabel}
                         </div>
-                      )}
+                        {item.tag && (
+                          <div className="xsmall muted" style={{ fontSize: 10 }}>
+                            {item.tag}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ width: 30, height: 30, borderRadius: 9 }}
+                        aria-label={`Replace ${ex.name}`}
+                        title="Replace exercise"
+                        onClick={() =>
+                          setReplaceTarget({
+                            exercise: ex,
+                            profileId: activeProfile,
+                            ...singleReplaceCtx,
+                          })
+                        }
+                      >
+                        <ArrowLeftRight size={13} />
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -696,7 +978,60 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         <ExerciseDetailSheet
           exercise={detailExercise.exercise}
           profileId={detailExercise.profileId}
+          preference={profiles[detailExercise.profileId].exercisePreferences?.[detailExercise.exercise.id]}
+          onSetPreference={(pref) =>
+            onSetExercisePreference(detailExercise.profileId, detailExercise.exercise.id, pref)
+          }
+          onRequestReplace={
+            detailExercise.replaceContext
+              ? () => {
+                  const ctx = detailExercise.replaceContext!;
+                  setReplaceTarget({
+                    exercise: detailExercise.exercise,
+                    profileId: detailExercise.profileId,
+                    ...ctx,
+                  });
+                  setDetailExercise(null);
+                }
+              : undefined
+          }
           onClose={() => setDetailExercise(null)}
+        />
+      )}
+
+      {/* Replace Exercise Modal (from Today Preview / Detail) */}
+      {replaceTarget && (
+        <ReplaceExerciseSheet
+          currentExercise={replaceTarget.exercise}
+          allExercises={allExercises}
+          customExercises={customExercises}
+          disabledEquipmentIds={disabledEquipmentIds}
+          profiles={profiles}
+          targetProfileId={replaceTarget.profileId}
+          targetRepsByProfile={replaceTarget.targetRepsByProfile}
+          history={history}
+          isPartnerMode={partnerMode}
+          defaultSwapBoth={replaceTarget.isShared}
+          allowPartnerScopeToggle={
+            partnerMode &&
+            Boolean(replaceTarget.pairedLeightonTemplateId && replaceTarget.pairedKiniTemplateId)
+          }
+          allowSaveToPlan={false}
+          onCreateExercise={onCreateExercise}
+          onSelectExercise={(newExId, opts) => {
+            if (
+              opts.swapBoth &&
+              replaceTarget.pairedLeightonTemplateId &&
+              replaceTarget.pairedKiniTemplateId
+            ) {
+              onSetExerciseOverride(replaceTarget.pairedLeightonTemplateId, replaceTarget.slot, newExId);
+              onSetExerciseOverride(replaceTarget.pairedKiniTemplateId, replaceTarget.slot, newExId);
+            } else {
+              onSetExerciseOverride(replaceTarget.templateId, replaceTarget.slot, newExId);
+            }
+            setReplaceTarget(null);
+          }}
+          onClose={() => setReplaceTarget(null)}
         />
       )}
     </div>

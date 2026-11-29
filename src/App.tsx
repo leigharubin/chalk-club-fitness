@@ -15,7 +15,6 @@ import { ProgressScreen } from './components/ProgressScreen';
 import { RestTimer } from './components/RestTimer';
 import { SettingsScreen } from './components/SettingsScreen';
 import { TodayScreen } from './components/TodayScreen';
-import { EXERCISES } from './data/exercises';
 import { generateSampleHistory } from './data/sampleData';
 import { getTemplatesForProfile } from './data/workouts';
 import {
@@ -23,12 +22,14 @@ import {
   AppState,
   CompletedExerciseLog,
   CompletedWorkout,
+  Exercise,
+  ExercisePreference,
   ProfileId,
   ProfileSettings,
   ThemeMode,
   WorkoutTemplate,
 } from './types';
-import { createActiveSession } from './utils/coach';
+import { createActiveSession, getAllExercises, getOverrideKey } from './utils/coach';
 import { getDefaultAppState, loadAppState, saveAppState } from './utils/storage';
 
 type TabId = 'today' | 'workout' | 'progress' | 'settings';
@@ -87,7 +88,9 @@ export function App() {
       isPartnerMode,
       state.profiles,
       state.history,
-      state.disabledEquipmentIds
+      state.disabledEquipmentIds,
+      state.customExercises,
+      state.exerciseOverrides
     );
     setState((prev) => ({ ...prev, activeSession: newSession }));
     setActiveTab('workout');
@@ -112,12 +115,13 @@ export function App() {
     const nextProfiles = { ...state.profiles };
     let grandTotalCompletedSets = 0;
 
+    const allExercises = getAllExercises(state.customExercises);
     for (const participantId of session.participants) {
       const exerciseLogs: CompletedExerciseLog[] = session.exercises
         .filter((exState) => !exState.onlyProfile || exState.onlyProfile === participantId)
         .map((exState) => {
           const exId = exState.exerciseIdByProfile?.[participantId] || exState.exerciseId;
-          const exDef = EXERCISES[exId];
+          const exDef = allExercises[exId];
           const sets = exState.setsByProfile[participantId] || [];
           const anyChecked = sets.some((s) => s.completed);
           const normalizedSets = anyChecked
@@ -242,6 +246,81 @@ export function App() {
     });
   };
 
+  const handleCreateExercise = (exercise: Exercise) => {
+    setState((prev) => ({
+      ...prev,
+      customExercises: {
+        ...prev.customExercises,
+        [exercise.id]: exercise,
+      },
+    }));
+  };
+
+  const handleDeleteCustomExercise = (exerciseId: string) => {
+    setState((prev) => {
+      const nextCustom = { ...prev.customExercises };
+      delete nextCustom[exerciseId];
+      const nextOverrides: Record<string, string> = {};
+      for (const [k, v] of Object.entries(prev.exerciseOverrides)) {
+        if (v !== exerciseId) nextOverrides[k] = v;
+      }
+      return {
+        ...prev,
+        customExercises: nextCustom,
+        exerciseOverrides: nextOverrides,
+      };
+    });
+  };
+
+  const handleSetExercisePreference = (
+    profileId: ProfileId,
+    exerciseId: string,
+    preference: ExercisePreference | undefined
+  ) => {
+    setState((prev) => {
+      const currentPrefs = { ...(prev.profiles[profileId].exercisePreferences || {}) };
+      if (!preference) {
+        delete currentPrefs[exerciseId];
+      } else {
+        currentPrefs[exerciseId] = preference;
+      }
+      return {
+        ...prev,
+        profiles: {
+          ...prev.profiles,
+          [profileId]: {
+            ...prev.profiles[profileId],
+            exercisePreferences: currentPrefs,
+          },
+        },
+      };
+    });
+  };
+
+  const handleSetExerciseOverride = (
+    templateId: string,
+    slot: number,
+    exerciseId: string | null
+  ) => {
+    const key = getOverrideKey(templateId, slot);
+    setState((prev) => {
+      const nextOverrides = { ...prev.exerciseOverrides };
+      if (!exerciseId) {
+        delete nextOverrides[key];
+      } else {
+        nextOverrides[key] = exerciseId;
+      }
+      return {
+        ...prev,
+        exerciseOverrides: nextOverrides,
+      };
+    });
+  };
+
+  const handleClearAllOverrides = () => {
+    setState((prev) => ({ ...prev, exerciseOverrides: {} }));
+  };
+
   const handleLoadSampleData = () => {
     setState((prev) => {
       const withoutOldSamples = prev.history.filter((w) => !w.isSample);
@@ -334,8 +413,14 @@ export function App() {
             profiles={state.profiles}
             history={state.history}
             activeSession={state.activeSession}
+            disabledEquipmentIds={state.disabledEquipmentIds}
+            customExercises={state.customExercises}
+            exerciseOverrides={state.exerciseOverrides}
             onStartWorkout={handleStartWorkout}
             onResumeWorkout={() => setActiveTab('workout')}
+            onCreateExercise={handleCreateExercise}
+            onSetExerciseOverride={handleSetExerciseOverride}
+            onSetExercisePreference={handleSetExercisePreference}
           />
         )}
 
@@ -346,11 +431,15 @@ export function App() {
             profiles={state.profiles}
             history={state.history}
             disabledEquipmentIds={state.disabledEquipmentIds}
+            customExercises={state.customExercises}
             onUpdateSession={handleUpdateSession}
             onFinishSession={handleFinishSession}
             onDiscardSession={handleDiscardSession}
             onStartRestTimer={handleStartRestTimer}
             onGoToToday={() => setActiveTab('today')}
+            onCreateExercise={handleCreateExercise}
+            onSetExerciseOverride={handleSetExerciseOverride}
+            onSetExercisePreference={handleSetExercisePreference}
           />
         )}
 
@@ -359,6 +448,7 @@ export function App() {
             activeProfile={state.activeProfile}
             profiles={state.profiles}
             history={state.history}
+            customExercises={state.customExercises}
             hasSampleData={state.hasSampleData}
             onLoadSampleData={handleLoadSampleData}
             onClearSampleData={handleClearSampleData}
@@ -372,6 +462,9 @@ export function App() {
             onUpdateProfile={handleUpdateProfile}
             onToggleEquipment={handleToggleEquipment}
             onSetTheme={handleSetTheme}
+            onSetExercisePreference={handleSetExercisePreference}
+            onDeleteCustomExercise={handleDeleteCustomExercise}
+            onClearAllOverrides={handleClearAllOverrides}
             onLoadSampleData={handleLoadSampleData}
             onClearSampleData={handleClearSampleData}
             onImportState={handleImportState}
