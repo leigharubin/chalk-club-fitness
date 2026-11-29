@@ -4,9 +4,9 @@ export const EXERCISES: Record<string, Exercise> = {
   // ================= UPPER PUSH =================
   'barbell-bench-press': {
     id: 'barbell-bench-press',
-    name: 'Atlantis Barbell Bench Press',
+    name: 'Bench Press',
     equipmentId: 'atlantis-benches',
-    chalkZone: 'Barbell Room · Matte-Black Atlantis Flat Bench (2×)',
+    chalkZone: 'Barbell Room · Flat Bench (2×)',
     muscleGroup: 'Chest · Shoulders · Triceps',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -15,13 +15,13 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 165, kini: 65 },
     setupTips: [
-      'Use one of Chalk’s two matte-black Atlantis Olympic flat benches; set eyes directly under the bar and plant feet firmly.',
+      'Use one of Chalk’s two flat barbell benches; set eyes directly under the bar and plant feet firmly.',
       'Lower the bar with control to mid-chest (2 seconds down), then drive smoothly up without bouncing.',
       'Keep elbows tucked ~45° from your ribs to keep shoulders healthy for golf and heavy off-season lifting.',
     ],
     why: {
       leighton:
-        'Off-season upper-body strength anchor on Chalk’s Atlantis benches—builds pressing power and trail-side drive for higher clubhead speed.',
+        'Off-season upper-body strength anchor on Chalk’s flat benches—builds pressing power and trail-side drive for higher clubhead speed.',
       kini:
         'Classic compound upper-body builder that strengthens chest, shoulders, and arms all at once.',
     },
@@ -31,7 +31,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-chest-press',
     name: 'Dumbbell Chest Press',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell Rack & Flat Bench',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack & Flat Bench',
     muscleGroup: 'Chest · Shoulders · Triceps',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -40,7 +40,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 65, kini: 25 },
     setupTips: [
-      'Grab from Chalk’s 3-tier GPI urethane rack (includes 2.5 lb half-increments like 22.5 & 27.5 lb for smooth progression!).',
+      'Grab from Chalk’s 3-tier dumbbell rack (includes 2.5 lb half-increments like 22.5 & 27.5 lb for smooth progression!).',
       'Hold dumbbells at a comfortable 30–45° angle rather than flared straight out to the sides.',
       'Lower until elbows dip slightly below bench level for a full stretch, then press smoothly back together.',
     ],
@@ -65,7 +65,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 55, kini: 20 },
     setupTips: [
-      'Set an adjustable FID bench to a modest 30° incline (2nd notch—not too upright) or swap to the Atlantis Incline Bench.',
+      'Set an adjustable FID bench to a modest 30° incline (2nd notch—not too upright) or swap to the Incline Barbell Bench.',
       'Keep shoulder blades tucked against the pad and drive dumbbells straight up over your upper chest.',
       'Control the descent for 2 seconds; avoid clanking the dumbbells hard at the top.',
     ],
@@ -104,9 +104,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'machine-chest-press': {
     id: 'machine-chest-press',
-    name: 'Strive SmartStrength Chest Press',
+    name: 'Seated Chest Press Machine',
     equipmentId: 'strive-cybex',
-    chalkZone: 'L1 Brick Window Wall · Strive Machine Row (Red Cam Dial)',
+    chalkZone: 'L1 Brick Window Wall · Selectorized Row (Red Cam Dial)',
     muscleGroup: 'Chest · Triceps',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -115,12 +115,12 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 135, kini: 50 },
     setupTips: [
-      'Chalk’s Strive SmartStrength machines have a signature red cam dial: set it to Position 2 (mid-range) for balanced tension.',
+      'These selectorized machines have a red cam dial: set it to Position 2 (mid-range) for balanced tension.',
       'Adjust the seat so handles line up with mid-chest, keep upper back flat, and press smoothly without harsh lockouts.',
     ],
     why: {
       leighton:
-        'Fast, zero-setup chest strength work on Chalk’s Strive line when Atlantis benches are busy.',
+        'Fast, zero-setup chest strength work when flat benches are busy.',
       kini:
         'Guided smooth path with variable cam tension that isolates chest and arms cleanly without balancing weights.',
     },
@@ -128,9 +128,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'cybex-pec-deck': {
     id: 'cybex-pec-deck',
-    name: 'Cybex Pec Deck / Rear Delt Fly',
+    name: 'Pec Deck / Rear Delt Fly',
     equipmentId: 'strive-cybex',
-    chalkZone: 'L1 Stairwell Railing · Cybex Curved-Arch Fly Machine',
+    chalkZone: 'L1 Stairwell Railing · Pec Deck / Fly Machine',
     muscleGroup: 'Chest or Rear Shoulders · Posture',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -154,7 +154,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'seated-db-shoulder-press',
     name: 'Seated Dumbbell Shoulder Press',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Rack (12.5 / 15 / 17.5 lb) & Upright Bench',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack (12.5 / 15 / 17.5 lb) & Upright Bench',
     muscleGroup: 'Shoulders · Triceps',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -164,7 +164,7 @@ export const EXERCISES: Record<string, Exercise> = {
     baseWeight: { leighton: 45, kini: 15 },
     setupTips: [
       'Set an adjustable bench one notch shy of completely vertical (~80°) so your neck and lower back stay comfortable.',
-      'Chalk’s GPI rack has 15 lb and 17.5 lb half-increments so you can progress smoothly without huge jumps.',
+      'Chalk’s dumbbell rack has 15 lb and 17.5 lb half-increments so you can progress smoothly without huge jumps.',
       'Keep elbows slightly forward of your shoulders and press overhead smoothly to straight arms.',
     ],
     why: {
@@ -179,7 +179,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'standing-db-overhead-press',
     name: 'Standing Dumbbell Overhead Press',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell Rack',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack',
     muscleGroup: 'Shoulders · Triceps · Core',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -203,7 +203,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-lateral-raises',
     name: 'Dumbbell Lateral Raises',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell Rack (5–50 lb)',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack (5–50 lb)',
     muscleGroup: 'Side Shoulders',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -229,7 +229,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'chest-supported-tbar-row',
     name: 'Chest-Supported Plate-Loaded T-Bar Row',
     equipmentId: 'plate-loaded',
-    chalkZone: 'Barbell Room · Matte-Black Plate-Loaded T-Bar Row (Apr 2025)',
+    chalkZone: 'Barbell Room · Chest-Supported Plate-Loaded T-Bar Row',
     muscleGroup: 'Mid-Back · Lats · Rear Shoulders',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -244,7 +244,7 @@ export const EXERCISES: Record<string, Exercise> = {
     ],
     why: {
       leighton:
-        'One of Chalk’s best Apr 2025 upgrades—lets you load your upper/mid-back seriously heavy with zero lower-back fatigue before squats, deadlifts, or golf.',
+        'Lets you load your upper/mid-back seriously heavy with zero lower-back fatigue before squats, deadlifts, or golf.',
       kini:
         'Chest pad locks your posture in place so you feel every single rep cleanly in your upper back without straining your lower back.',
     },
@@ -254,7 +254,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'plate-loaded-high-row',
     name: 'Plate-Loaded Overhead Lat / High Row',
     equipmentId: 'plate-loaded',
-    chalkZone: 'Barbell Room Brick Window Wall · Matte-Black Dual-Arm Frame (Apr 2025)',
+    chalkZone: 'Barbell Room Brick Window Wall · Dual-Arm Plate-Loaded Machine',
     muscleGroup: 'Lats · Upper Back · Unilateral Pull',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -263,7 +263,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 70, kini: 25 },
     setupTips: [
-      'Load equal GPI plates on each independent arm along the brick window wall; lock the thigh pad snugly over your legs.',
+      'Load equal plates on each independent arm along the brick window wall; lock the thigh pad snugly over your legs.',
       'Pull both arms down & back smoothly (or alternate one arm at a time for extra golf-swing shoulder symmetry!).',
       'Let the arms reach tall overhead at the top for a crisp lat stretch.',
     ],
@@ -279,7 +279,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'lat-pulldown',
     name: 'Lat Pulldown Station',
     equipmentId: 'cable-tower',
-    chalkZone: 'Multi-Station Cable Jungle (Barbell Room or Machine Aisle) / Strive Row',
+    chalkZone: 'Multi-Station Cable Jungle (Barbell Room or Machine Aisle)',
     muscleGroup: 'Lats · Upper Back · Biceps',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -288,7 +288,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 140, kini: 60 },
     setupTips: [
-      'Available on both Multi-Station Cable Jungles AND Chalk’s L1 Strive line—lock the thigh pad snugly over your legs.',
+      'Available on both Multi-Station Cable Jungles—lock the thigh pad snugly over your legs.',
       'Lean back very slightly (~15°), lift your chest, and pull elbows straight down toward your pockets.',
       'Control the bar all the way back up for a full lat stretch.',
     ],
@@ -377,7 +377,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'single-arm-db-row',
     name: 'Single-Arm Dumbbell Row',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Rack & Flat Bench',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack & Flat Bench',
     muscleGroup: 'Lats · Mid-Back · Core',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -391,7 +391,7 @@ export const EXERCISES: Record<string, Exercise> = {
     ],
     why: {
       leighton:
-        'Builds asymmetric pulling strength and anti-rotation core stability with Chalk’s heavy GPI dumbbells.',
+        'Builds asymmetric pulling strength and anti-rotation core stability with Chalk’s heavy dumbbells.',
       kini:
         'Super approachable back toner that targets lats and waist stabilizers with zero machine wait.',
     },
@@ -401,7 +401,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-bent-over-row',
     name: 'Dumbbell Bent-Over Row',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell Rack',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack',
     muscleGroup: 'Upper Back · Lats · Posterior Chain',
     category: 'crosstraining',
     loggingType: 'weight_reps',
@@ -463,7 +463,7 @@ export const EXERCISES: Record<string, Exercise> = {
     ],
     why: {
       leighton:
-        'Adds lockout strength to your Atlantis bench press and keeps elbows strong through golf impact.',
+        'Adds lockout strength to your bench press and keeps elbows strong through golf impact.',
       kini:
         'Clean, targeted arm-toning move for the back of your arms—zero neck or shoulder strain.',
     },
@@ -471,9 +471,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'db-bicep-curls': {
     id: 'db-bicep-curls',
-    name: 'Dumbbell or Star Trac Preacher Curls',
+    name: 'Dumbbell or Preacher Curls',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbells or Star Trac Preacher Bench',
+    chalkZone: 'Main Free-Weight Floor · Dumbbells or Preacher Bench',
     muscleGroup: 'Biceps · Forearms',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -482,14 +482,14 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 30, kini: 12.5 },
     setupTips: [
-      'Stand tall curling GPI dumbbells (or grab an EZ-curl preset bar from the barbell-room A-frame rack & use the Star Trac Preacher Bench!).',
+      'Stand tall curling dumbbells (or grab an EZ-curl preset bar from the barbell-room rack & use the Preacher Bench!).',
       'Keep elbows quiet at your sides and lower slowly for 2 seconds for maximum tone.',
     ],
     why: {
       leighton:
         'Balances heavy pressing and strengthens forearm/elbow tendons for long off-season golf practice.',
       kini:
-        'Classic arm-sculpting finisher—also easy to swap onto Chalk’s Strive Seated Bicep Curl machine along the brick wall.',
+        'Classic arm-sculpting finisher—also easy to swap onto Chalk’s Seated Bicep Curl machine along the brick wall.',
     },
     swaps: ['cable-tricep-pushdown'],
   },
@@ -599,7 +599,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-rdl',
     name: 'Dumbbell Romanian Deadlift (RDL)',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell Rack',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack',
     muscleGroup: 'Hamstrings · Glutes',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -608,7 +608,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 65, kini: 27.5 },
     setupTips: [
-      'Grab 25, 27.5, or 30 lb dumbbells from Chalk’s GPI rack; stand tall with proud chest and soft knees.',
+      'Grab 25, 27.5, or 30 lb dumbbells from the rack; stand tall with proud chest and soft knees.',
       'Imagine shutting a car door behind you with your hips while sliding the dumbbells down close to your shins.',
       'Pause at mid-shin when you feel a deep stretch in your hamstrings, then drive hips forward to stand.',
     ],
@@ -622,9 +622,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'back-extension-45': {
     id: 'back-extension-45',
-    name: 'Star Trac 45° Back Extension (Glute & Posterior Focus)',
+    name: '45° Back Extension (Glute & Posterior)',
     equipmentId: 'core-stations',
-    chalkZone: 'Free-Weight Room · Star Trac 45° Hyperextension Bench',
+    chalkZone: 'Free-Weight Room · 45° Back Extension Bench',
     muscleGroup: 'Glutes · Hamstrings · Lower Back',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -635,13 +635,13 @@ export const EXERCISES: Record<string, Exercise> = {
     setupTips: [
       'Adjust the thigh pad right below your hip crease so you can hinge cleanly from the hips.',
       'GLUTE SECRET: Round your upper back slightly, turn toes out 20°, and squeeze your glutes hard to lift—don’t hyperextend past a straight line!',
-      'Hug a GPI plate or dumbbell tight to your chest as you get stronger.',
+      'Hug a weight plate or dumbbell tight to your chest as you get stronger.',
     ],
     why: {
       leighton:
         'Tour-pro secret for bulletproof lower-back & glute endurance through 18 holes and heavy off-season deadlifts.',
       kini:
-        'Insanely effective glute and hamstring sculptor right on Chalk’s Star Trac bench—amazing knee-friendly runner armor!',
+        'Insanely effective glute and hamstring sculptor right on Chalk’s 45° extension bench—amazing knee-friendly runner armor!',
     },
     swaps: ['db-rdl', 'seated-leg-curl', 'smith-hip-thrust', 'cable-glute-kickback'],
   },
@@ -683,7 +683,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 155, kini: 95 },
     setupTips: [
-      'Rest upper back (below shoulder blades) across a flat bench; place a heavy GPI dumbbell or preset barbell + pad across your hips.',
+      'Rest upper back (below shoulder blades) across a flat bench; place a heavy dumbbell or preset barbell + pad across your hips.',
       'Walk feet out so shins are vertical at the top; keep chin tucked forward and squeeze glutes for 1 full second at lockout.',
     ],
     why: {
@@ -698,7 +698,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-bulgarian-split-squat',
     name: 'Dumbbell Bulgarian Split Squat',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Rack (15 / 17.5 lb) & Flat Bench',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell Rack (15 / 17.5 lb) & Flat Bench',
     muscleGroup: 'Glutes · Quads · Single-Leg Balance',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -723,7 +723,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-goblet-squat',
     name: 'Dumbbell Goblet Squat',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight Floor · GPI Dumbbell / Kettlebell Rack',
+    chalkZone: 'Main Free-Weight Floor · Dumbbell / Kettlebell Rack',
     muscleGroup: 'Quads · Glutes · Core',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -732,7 +732,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 65, kini: 30 },
     setupTips: [
-      'Cup one GPI dumbbell or kettlebell vertically tight against your chest with elbows tucked down.',
+      'Cup one dumbbell or kettlebell vertically tight against your chest with elbows tucked down.',
       'Sit smoothly between your knees keeping your chest proud and heels glued to the floor, then drive straight up.',
     ],
     why: {
@@ -769,9 +769,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'leg-extension-machine': {
     id: 'leg-extension-machine',
-    name: 'Strive SmartStrength Leg Extension',
+    name: 'Leg Extension Machine',
     equipmentId: 'strive-cybex',
-    chalkZone: 'L1 Brick Window Wall · Strive Machine Row (Red Cam Dial)',
+    chalkZone: 'L1 Brick Window Wall · Selectorized Row (Red Cam Dial)',
     muscleGroup: 'Quads',
     category: 'strength',
     loggingType: 'weight_reps',
@@ -780,12 +780,12 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 130, kini: 60 },
     setupTips: [
-      'Set the Strive red variable-cam dial to Position 2 (mid-range) and align knees with the pivot dot.',
+      'Set the red variable-cam dial to Position 2 (mid-range) and align knees with the pivot dot.',
       'Extend smoothly to straight legs, squeeze quads for 1 beat, and lower with 2-second control.',
     ],
     why: {
       leighton:
-        'Targeted quad strength and knee-tendon resilience right on Chalk’s confirmed Strive Leg Extension.',
+        'Targeted quad strength and knee-tendon resilience on Chalk’s Leg Extension machine.',
       kini:
         'Clean quad sculptor with zero lower-back fatigue—great for keeping knees bulletproof on runs.',
     },
@@ -828,7 +828,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 35, kini: 15 },
     setupTips: [
-      'Hold GPI dumbbells at your sides and take smooth, medium-long strides.',
+      'Hold dumbbells at your sides and take smooth, medium-long strides.',
       'Hover your back knee softly near the floor, then drive through your front heel into the next step.',
     ],
     why: {
@@ -843,9 +843,9 @@ export const EXERCISES: Record<string, Exercise> = {
   // ================= WEIGHTED & FUNCTIONAL ABS + GOLF POWER =================
   'hoist-ab-crunch': {
     id: 'hoist-ab-crunch',
-    name: 'Hoist ROC-IT Selectorized Ab Crunch',
+    name: 'Rocking Ab Crunch Machine',
     equipmentId: 'core-stations',
-    chalkZone: 'Machine Aisle · Hoist ROC-IT Rocking Ab Crunch (Curved Shoulder Pads)',
+    chalkZone: 'Machine Aisle · Rocking Ab Crunch Machine (Curved Shoulder Pads)',
     muscleGroup: 'Upper & Lower Abs (Weighted)',
     category: 'core',
     loggingType: 'weight_reps',
@@ -854,13 +854,13 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 95, kini: 50 },
     setupTips: [
-      'Sit in Chalk’s Hoist ROC-IT rocking frame, hook ankles under the pads, and hold the dual curved shoulder handles comfortably.',
+      'Sit in Chalk’s rocking ab crunch machine, hook ankles under the pads, and hold the dual curved shoulder handles comfortably.',
       'Exhale hard as you curl your ribcage smoothly down toward your hips—let the rocking seat pivot naturally so your abs do 100% of the work.',
       'Pause 1 second at peak contraction, then return slowly for 2 seconds without letting the stack slam.',
     ],
     why: {
       leighton:
-        'Chalk’s Hoist ROC-IT machine loads your abs smoothly through a full spinal arc—builds rock-solid weighted core strength for golf torque.',
+        'This rocking ab crunch machine loads your abs smoothly through a full spinal arc—builds rock-solid weighted core strength for golf torque.',
       kini:
         'Best weighted ab machine on Chalk’s floor! Progressive pin-stack resistance sculpts & tones abs dramatically faster than endless floor crunches.',
     },
@@ -887,7 +887,7 @@ export const EXERCISES: Record<string, Exercise> = {
       leighton:
         'Builds thick, resilient weighted abs that protect your spine and transfer rotational torque through your golf swing.',
       kini:
-        'Top-tier weighted ab exercise for crisp definition—progressive cable load sculpts abs cleanly and pairs great with the Hoist Ab Crunch.',
+        'Top-tier weighted ab exercise for crisp definition—progressive cable load sculpts abs cleanly and pairs great with the Rocking Ab Crunch Machine.',
     },
     swaps: ['hoist-ab-crunch', 'decline-weighted-crunch', 'hanging-knee-raises'],
   },
@@ -904,14 +904,14 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 25, kini: 10 },
     setupTips: [
-      'Hook legs securely into Chalk’s Decline Ab Bench in the barbell room hugging a light GPI plate or dumbbell to your chest.',
+      'Hook legs securely into Chalk’s Decline Ab Bench in the barbell room hugging a light plate or dumbbell to your chest.',
       'Lower halfway back with a gently rounded spine (keep tension on your abs—never arch!), then curl up with an optional controlled side twist.',
     ],
     why: {
       leighton:
         'Weighted eccentric ab strength + controlled oblique rotation right inside the barbell room.',
       kini:
-        'Awesome weighted ab finisher when the Hoist Ab Crunch or cables are busy—super effective for waistline tone.',
+        'Awesome weighted ab finisher when the ab crunch machine or cables are busy—super effective for waistline tone.',
     },
     swaps: ['hoist-ab-crunch', 'weighted-cable-crunch', 'weighted-dead-bugs'],
   },
@@ -1044,7 +1044,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'weighted-dead-bugs',
     name: 'Weighted Dumbbell Dead Bugs',
     equipmentId: 'turf-mat',
-    chalkZone: 'Functional Studio / Mat Area + GPI Dumbbell',
+    chalkZone: 'Functional Studio / Mat Area + Dumbbell',
     muscleGroup: 'Deep Core · Lower Abs',
     category: 'core',
     loggingType: 'weight_reps',
@@ -1053,7 +1053,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 25, kini: 12.5 },
     setupTips: [
-      'Lie on your back holding one GPI dumbbell straight up over your chest with knees bent 90° above your hips.',
+      'Lie on your back holding one dumbbell straight up over your chest with knees bent 90° above your hips.',
       'Press your lower back firmly into the mat—zero gap underneath.',
       'Slowly extend one leg low toward the floor while reaching the dumbbell slightly back; exhale and return without letting your back arch.',
     ],
@@ -1094,7 +1094,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-suitcase-carry',
     name: 'Single-Arm Kettlebell / Dumbbell Suitcase Carry',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight / Functional Floor · Kettlebells or GPI Dumbbells',
+    chalkZone: 'Main Free-Weight / Functional Floor · Kettlebells or Dumbbells',
     muscleGroup: 'Obliques · Deep Core · Grip',
     category: 'core',
     loggingType: 'weight_time',
@@ -1103,7 +1103,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 5,
     baseWeight: { leighton: 65, kini: 30 },
     setupTips: [
-      'Hold one heavy cast-iron kettlebell or GPI dumbbell in ONE hand only (like carrying a heavy suitcase).',
+      'Hold one heavy cast-iron kettlebell or dumbbell in ONE hand only (like carrying a heavy suitcase).',
       'Stand completely tall—resist leaning toward or away from the weight—and walk slowly and deliberately for the target seconds.',
       'Switch hands and repeat on the other side.',
     ],
@@ -1121,7 +1121,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'db-goblet-squat-press',
     name: 'Dumbbell Squat to Overhead Press',
     equipmentId: 'dumbbells',
-    chalkZone: 'Main Free-Weight / Functional Studio · GPI Dumbbells',
+    chalkZone: 'Main Free-Weight / Functional Studio · Dumbbells',
     muscleGroup: 'Full Body · Quads · Glutes · Shoulders',
     category: 'crosstraining',
     loggingType: 'weight_reps',
@@ -1169,7 +1169,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'goblet-cossack-squat',
     name: 'Goblet Cossack Squats (Lateral Mobility)',
     equipmentId: 'dumbbells',
-    chalkZone: 'Functional Studio / Open Floor + Light GPI DB or Kettlebell',
+    chalkZone: 'Functional Studio / Open Floor + Light DB or Kettlebell',
     muscleGroup: 'Hips · Inner Thighs · Glutes · Mobility',
     category: 'crosstraining',
     loggingType: 'weight_reps',
@@ -1203,7 +1203,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 35, kini: 15 },
     setupTips: [
-      'Hold GPI dumbbells by your sides, step smoothly backward into a controlled lunge, and lightly hover your back knee.',
+      'Hold dumbbells by your sides, step smoothly backward into a controlled lunge, and lightly hover your back knee.',
       'Drive through your front foot to stand tall, then switch legs.',
     ],
     why: {
@@ -1251,7 +1251,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 2.5,
     baseWeight: { leighton: 35, kini: 15 },
     setupTips: [
-      'Start in a strong high plank with feet set wider than your hips (note: Chalk’s GPI dumbbells are round—brace your supporting hand firmly on the floor/mat next to the DB for rock-solid wrist safety!).',
+      'Start in a strong high plank with feet set wider than your hips (note: Chalk’s dumbbells are round—brace your supporting hand firmly on the floor/mat next to the DB for rock-solid wrist safety!).',
       'Row one dumbbell to your hip while keeping hips completely squared without twisting.',
     ],
     why: {
@@ -1268,7 +1268,7 @@ export const EXERCISES: Record<string, Exercise> = {
     id: 'easy-steady-run',
     name: 'Easy Steady Run',
     equipmentId: 'treadmill',
-    chalkZone: 'Cardio Window Row · Matrix / TRUE Z9 Treadmills (or Williamsburg Outdoor)',
+    chalkZone: 'Cardio Window Row · Window Treadmills (or Williamsburg Outdoor)',
     muscleGroup: 'Aerobic Base · Endurance · Recovery',
     category: 'cardio',
     loggingType: 'cardio_run',
@@ -1278,7 +1278,7 @@ export const EXERCISES: Record<string, Exercise> = {
     baseWeight: { leighton: 0, kini: 0 },
     setupTips: [
       'Keep this purely easy & steady—no stressful intervals! You should be able to speak in full sentences the whole time.',
-      'Inside Chalk, hop on one of the TRUE Z9 Soft System or Matrix window treadmills at a gentle 1% incline.',
+      'Inside Chalk, hop on one of the window treadmills at a gentle 1% incline.',
       'Running outdoors? McCarren Park loop or East River Waterfront (Domino Park → Greenpoint) are flat, scenic options.',
     ],
     why: {
@@ -1291,9 +1291,9 @@ export const EXERCISES: Record<string, Exercise> = {
   },
   'steady-stair-elliptical': {
     id: 'steady-stair-elliptical',
-    name: 'Easy Steady Cardio (StairMaster / Octane Elliptical / Concept2)',
+    name: 'Easy Steady Cardio (Stair Climber / Elliptical / Rower)',
     equipmentId: 'stair-elliptical',
-    chalkZone: 'Cardio Deck · StairMaster StepMills, Octane/Precor Ellipticals, or L1 Concept2 Rowers',
+    chalkZone: 'Cardio Deck · Stair Climbers, Ellipticals, or L1 Indoor Rowers',
     muscleGroup: 'Aerobic Conditioning · Glutes · Low-Impact',
     category: 'cardio',
     loggingType: 'cardio_steady',
@@ -1302,7 +1302,7 @@ export const EXERCISES: Record<string, Exercise> = {
     incrementLbs: 0,
     baseWeight: { leighton: 0, kini: 0 },
     setupTips: [
-      'Pick whichever Chalk cardio piece feels best today: StairMaster StepMill (light hands, stand tall!), Octane/Precor Elliptical, Incline Matrix Treadmill Walk, or easy L1 Concept2 RowErg.',
+      'Pick whichever Chalk cardio piece feels best today: Stair Climber (light hands, stand tall!), Elliptical, Incline Treadmill Walk, or easy L1 Indoor Rower.',
       'Stay in a smooth, steady Zone-2 rhythm where you’re lightly sweating but never gasping.',
     ],
     why: {

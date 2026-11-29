@@ -885,7 +885,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                         type="text"
                         className="text-input"
                         style={{ height: 40 }}
-                        placeholder="e.g., StairMaster Lv 6"
+                        placeholder="e.g., Stair Climber Lv 6"
                         value={s.paceNote ?? ''}
                         onChange={(e) =>
                           handleSetFieldChange(

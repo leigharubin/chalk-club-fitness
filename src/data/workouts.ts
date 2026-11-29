@@ -8,7 +8,7 @@ export const INITIAL_PROFILES: Record<ProfileId, ProfileSettings> = {
     name: 'Leighton',
     tagline: 'Off-Season Strength · Golf Speed & Flexibility',
     goalSummary:
-      'Synced 5-day Chalk program with Kini: heavy off-season strength on Atlantis benches & racks, golf clubhead speed & mobility, weighted functional abs, and lighter cardio.',
+      'Synced 5-day Chalk program with Kini: heavy off-season strength on flat benches & racks, golf clubhead speed & mobility, weighted functional abs, and lighter cardio.',
     experienceLabel: 'Experienced Lifter (10+ yrs)',
     idealMinutes: 60,
     soreSpotsNote: 'Prioritize thoracic spine mobility, shoulder health & hip rotation for golf longevity.',
@@ -38,11 +38,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'leighton',
     dayNumber: 1,
     title: 'Upper Body Strength & Weighted Abs',
-    subtitle: 'Atlantis Bench · T-Bar Row · Lat Pulldown · Golf Chops · Hoist Abs',
+    subtitle: 'Bench Press · T-Bar Row · Lat Pulldown · Golf Chops · Rocking Ab Crunch',
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'Day 1 Kickoff! Synced with Kini across Chalk’s Barbell Room, Cable Jungle, and Hoist Ab Crunch—you diverge only for heavy Atlantis Bench & Cable Golf Chops while Kini hits DB Chest & Shoulder Press.',
+      'Day 1 Kickoff! Synced with Kini across Chalk’s Barbell Room, Cable Jungle, and Rocking Ab Crunch—you diverge only for heavy Bench Press & Cable Golf Chops while Kini hits DB Chest & Shoulder Press.',
     warmup: [
       {
         title: 'Open-Book Thoracic Rotations',
@@ -57,7 +57,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
       {
         title: '2 Light Pressing Warm-Up Sets',
         duration: '2 min',
-        cue: 'Leighton: empty bar × 10, then 115 lbs × 5. Kini: 15 lb GPI dumbbells × 10 smooth reps.',
+        cue: 'Leighton: empty bar × 10, then 115 lbs × 5. Kini: 15 lb dumbbells × 10 smooth reps.',
       },
     ],
     exercises: [
@@ -79,7 +79,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 90,
         tag: 'Primary',
         coachNote: {
-          leighton: 'Shared Apr 2025 matte-black T-Bar Row—chest pad locks your spine so you can load heavy with zero lower-back fatigue!',
+          leighton: 'Shared Chest-Supported T-Bar Row—chest pad locks your spine so you can load heavy with zero lower-back fatigue!',
         },
       },
       {
@@ -149,11 +149,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'kini',
     dayNumber: 1,
     title: 'Upper Body Strength & Weighted Abs',
-    subtitle: 'DB Press (25 lb) · T-Bar Row · Lat Pulldown (60 lb) · Shoulders · Hoist Abs',
+    subtitle: 'DB Press (25 lb) · T-Bar Row · Lat Pulldown (60 lb) · Shoulders · Rocking Ab Crunch',
     focusTag: 'Strength',
     estimatedMinutes: 50,
     summary:
-      'Day 1 Kickoff! Synced with Leighton on 5 shared Chalk stations (T-Bar Row, Incline DB Press, Lat Pulldown, Hoist Ab Crunch & Face Pulls), tailored to your 25 lb DB Press, 60 lb Lat Pulldown & 15–17.5 lb Shoulder Press.',
+      'Day 1 Kickoff! Synced with Leighton on 5 shared Chalk stations (T-Bar Row, Incline DB Press, Lat Pulldown, Rocking Ab Crunch & Face Pulls), tailored to your 25 lb DB Press, 60 lb Lat Pulldown & 15–17.5 lb Shoulder Press.',
     warmup: [
       {
         title: 'Open-Book Thoracic Rotations',
@@ -168,7 +168,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
       {
         title: '1 Light Warm-Up Set of DB Chest Press',
         duration: '1 min',
-        cue: '15 lb GPI dumbbells × 10 smooth reps to groove the motion.',
+        cue: '15 lb dumbbells × 10 smooth reps to groove the motion.',
       },
     ],
     exercises: [
@@ -181,7 +181,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 90,
         tag: 'Primary',
         coachNote: {
-          kini: 'Calibrated right to your 25 lb GPI dumbbells—controlled 2-second lower!',
+          kini: 'Calibrated right to your 25 lb dumbbells—controlled 2-second lower!',
         },
       },
       {
@@ -193,7 +193,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Shared Apr 2025 T-Bar Row—chest pad supports your torso so you feel every rep cleanly in your upper back.',
+          kini: 'Shared Chest-Supported T-Bar Row—chest pad supports your torso so you feel every rep cleanly in your upper back.',
         },
       },
       {
@@ -226,7 +226,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Calibrated to 15–17.5 lbs each on Chalk’s GPI half-increment rack while Leighton hits Golf Chops.',
+          kini: 'Calibrated to 15–17.5 lbs each on Chalk’s half-increment dumbbell rack while Leighton hits Golf Chops.',
         },
       },
       {
@@ -238,7 +238,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 60,
         tag: 'Weighted Abs',
         coachNote: {
-          kini: 'Shared Hoist ROC-IT Ab Crunch—exhale hard and curl your ribcage down for crisp, toned abs!',
+          kini: 'Shared Rocking Ab Crunch Machine—exhale hard and curl your ribcage down for crisp, toned abs!',
         },
       },
       {
@@ -277,7 +277,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'Synced Lower Body day! Train side-by-side with Kini on Bulgarian Split Squats, Star Trac 45° Back Extensions, Cable Tower (your Pallof Press / her Glute Kickbacks), and Captain’s Chair VKR lower abs.',
+      'Synced Lower Body day! Train side-by-side with Kini on Bulgarian Split Squats, 45° Back Extensions, Cable Tower (your Pallof Press / her Glute Kickbacks), and Captain’s Chair VKR lower abs.',
     warmup: [
       {
         title: '90/90 Hip Switches + Glute Bridges',
@@ -338,7 +338,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 60,
         tag: 'Golf Power',
         coachNote: {
-          leighton: 'Shared Star Trac 45° bench—hug a 25–45 lb GPI plate for glute & lower-back golf armor.',
+          leighton: 'Shared 45° back extension bench—hug a 25–45 lb plate for glute & lower-back golf armor.',
         },
       },
       {
@@ -388,7 +388,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Strength',
     estimatedMinutes: 50,
     summary:
-      'Synced Lower Body day with Leighton! Share Bulgarian Split Squats, Star Trac 45° Glute Extensions, Cable Tower, and Captain’s Chair VKR lower abs—while opening with your Smith Hip Thrust & 25–30 lb DB RDLs.',
+      'Synced Lower Body day with Leighton! Share Bulgarian Split Squats, 45° Glute Extensions, Cable Tower, and Captain’s Chair VKR lower abs—while opening with your Smith Hip Thrust & 25–30 lb DB RDLs.',
     warmup: [
       {
         title: '90/90 Hip Switches + Glute Bridges',
@@ -428,7 +428,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 90,
         tag: 'Primary',
         coachNote: {
-          kini: 'Calibrated to your 25–30 lb GPI dumbbells—slide close along your shins and feel the hamstring stretch.',
+          kini: 'Calibrated to your 25–30 lb dumbbells—slide close along your shins and feel the hamstring stretch.',
         },
       },
       {
@@ -440,7 +440,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Shared station! Calibrated right to 15–17.5 lbs on Chalk’s GPI rack—slight forward lean loads your glute.',
+          kini: 'Shared station! Calibrated right to 15–17.5 lbs on Chalk’s dumbbell rack—slight forward lean loads your glute.',
         },
       },
       {
@@ -452,7 +452,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 60,
         tag: 'Accessory',
         coachNote: {
-          kini: 'Shared Star Trac 45° bench—turn toes out slightly, round upper back gently, and squeeze glutes hard!',
+          kini: 'Shared 45° back extension bench—turn toes out slightly, round upper back gently, and squeeze glutes hard!',
         },
       },
       {
@@ -600,7 +600,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cross-Training',
     estimatedMinutes: 55,
     summary:
-      'Synced Functional Studio circuit with Leighton (no heavy sleds or bikes)! Same shared Push-Ups, Renegade Rows, Weighted Dead Bugs & Plank Pull-Throughs—plus an optional 15-min easy StairMaster or Octane Elliptical finish just for you.',
+      'Synced Functional Studio circuit with Leighton (no heavy sleds or bikes)! Same shared Push-Ups, Renegade Rows, Weighted Dead Bugs & Plank Pull-Throughs—plus an optional 15-min easy Stair Climber or Elliptical finish just for you.',
     warmup: [
       {
         title: 'Cat-Cow + Thread the Needle',
@@ -677,7 +677,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 0,
         tag: 'Steady Cardio',
         coachNote: {
-          kini: 'Optional easy 15-min StairMaster StepMill or Octane Elliptical finish (Kini-only—Leighton wraps up after core!).',
+          kini: 'Optional easy 15-min Stair Climber or Elliptical finish (Kini-only—Leighton wraps up after core!).',
         },
       },
     ],
@@ -907,7 +907,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 0,
         tag: 'Steady Cardio',
         coachNote: {
-          kini: 'Easy 20-min StairMaster, Octane Elliptical, or Incline Treadmill while Leighton finishes Decline Abs.',
+          kini: 'Easy 20-min Stair Climber, Elliptical, or Incline Treadmill while Leighton finishes Decline Abs.',
         },
       },
     ],
@@ -937,7 +937,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cardio & Run',
     estimatedMinutes: 40,
     summary:
-      'Synced weekly run day! Start together on Chalk’s Matrix / TRUE Z9 window treadmills or outdoors (McCarren Park / East River)—you cruise an easy 25–35 min while Kini can extend to 30–60 min.',
+      'Synced weekly run day! Start together on Chalk’s window treadmills or outdoors (McCarren Park / East River)—you cruise an easy 25–35 min while Kini can extend to 30–60 min.',
     warmup: [
       {
         title: 'Brisk 3-Min Walk + Leg Swings',
@@ -1067,11 +1067,11 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     owner: 'partner',
     dayNumber: 6,
     title: 'Quick 45-Min Express Full-Body Together',
-    subtitle: '100% Identical Stations · Zero Barbell Unloading · Hoist Abs',
+    subtitle: '100% Identical Stations · Zero Barbell Unloading · Rocking Ab Crunch',
     focusTag: 'Partner',
     estimatedMinutes: 45,
     summary:
-      'Short on time? Every single move uses quick-pin stacks or GPI dumbbells so you and Kini do the exact same 6 stations back-to-back in 45 minutes flat.',
+      'Short on time? Every single move uses quick-pin stacks or dumbbells so you and Kini do the exact same 6 stations back-to-back in 45 minutes flat.',
     warmup: [
       {
         title: 'World’s Greatest Stretch Together',

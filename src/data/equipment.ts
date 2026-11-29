@@ -3,9 +3,9 @@ import { ChalkEquipment } from '../types';
 export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   {
     id: 'atlantis-benches',
-    name: 'Atlantis Olympic Benches (Flat / Incline / Decline)',
-    zone: 'Barbell Room (Apr 2025 Upgrade)',
-    description: '2× matte-black Atlantis flat benches, 1× incline, 1× decline + GPI urethane plates & preset barbells.',
+    name: 'Olympic Benches (Flat / Incline / Decline)',
+    zone: 'Barbell Room',
+    description: '2× flat benches, 1× incline, 1× decline + Olympic plates & preset barbells.',
     defaultEnabled: true,
   },
   {
@@ -17,23 +17,23 @@ export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   },
   {
     id: 'smith-machine',
-    name: 'Counterbalanced Angled Smith Machine',
+    name: 'Angled Smith Machine',
     zone: 'Free-Weight Floor',
-    description: 'Smooth counterbalanced angled Smith machine—ideal for fast hip thrust and split-squat setups.',
+    description: 'Counterbalanced angled Smith machine—ideal for fast hip thrust and split-squat setups.',
     defaultEnabled: true,
   },
   {
     id: 'dumbbells',
-    name: 'GPI Dumbbell Racks & Adjustable Benches',
+    name: 'Dumbbell Racks & Adjustable Benches',
     zone: 'Main Free-Weight Floor',
-    description: '3-tier GPI urethane dumbbells (5–50 lb incl. 12.5 & 17.5 lb half-increments + heavy 75–100+ lb run) and 4+ FID benches.',
+    description: '3-tier dumbbells (5–50 lb incl. 12.5 & 17.5 lb half-increments + heavy 75–100+ lb run) and 4+ adjustable benches.',
     defaultEnabled: true,
   },
   {
     id: 'plate-loaded',
-    name: 'Plate-Loaded T-Bar Row & Overhead Lat / High Row',
-    zone: 'Barbell Room · Brick Window Wall (Apr 2025)',
-    description: 'Matte-black chest-supported T-Bar Row and dual-arm plate-loaded Overhead Lat Pulldown / High Row.',
+    name: 'Plate-Loaded T-Bar Row & Overhead High Row',
+    zone: 'Barbell Room · Brick Window Wall',
+    description: 'Chest-supported plate-loaded T-Bar Row and dual-arm plate-loaded Overhead Lat Pulldown / High Row.',
     defaultEnabled: true,
   },
   {
@@ -45,9 +45,9 @@ export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   },
   {
     id: 'strive-cybex',
-    name: 'Strive SmartStrength & Cybex Selectorized Line',
+    name: 'Selectorized Strength Machines & Pec Deck',
     zone: 'L1 Brick Window Wall & Stairwell Aisle',
-    description: 'Strive variable-cam machines (Leg Extension, Bicep Curl, Chest/Shoulder Press, Pulldown/Row) + Cybex Pec Deck / Rear Delt Fly.',
+    description: 'Variable-cam pin-loaded machines (Leg Extension, Bicep Curl, Chest/Shoulder Press, Pulldown/Row) + Pec Deck / Rear Delt Fly.',
     defaultEnabled: true,
   },
   {
@@ -59,9 +59,9 @@ export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   },
   {
     id: 'core-stations',
-    name: 'Hoist ROC-IT Ab Crunch, VKR, Decline Bench & 45° Back Extension',
+    name: 'Rocking Ab Crunch, VKR, Decline Bench & 45° Back Extension',
     zone: 'Machine Aisle & Free-Weight Room',
-    description: 'Hoist ROC-IT rocking ab crunch, Captain’s Chair VKR/dip station, Decline Ab Bench, and Star Trac 45° Back Extension.',
+    description: 'Rocking seated ab crunch machine, Captain’s Chair VKR/dip station, Decline Ab Bench, and 45° Back Extension.',
     defaultEnabled: true,
   },
   {
@@ -80,16 +80,16 @@ export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   },
   {
     id: 'treadmill',
-    name: 'Matrix & TRUE Z9 Treadmills (or Williamsburg Outdoor)',
+    name: 'Window Treadmills (or Williamsburg Outdoor)',
     zone: 'Cardio Window Row / Outdoor',
-    description: '12–14× Matrix Fitness & TRUE Z9 Soft System treadmills along the windows, or McCarren Park / East River outdoor loops.',
+    description: '12–14× treadmills along the windows, or McCarren Park / East River outdoor loops.',
     defaultEnabled: true,
   },
   {
     id: 'stair-elliptical',
-    name: 'StairMaster StepMills, Octane/Precor Ellipticals & Concept2 Rowers',
+    name: 'Stair Climbers, Ellipticals & Rowers',
     zone: 'Cardio Deck & L1 Rower Row',
-    description: '2–3× StairMaster StepMills, 4+ Octane Fitness / Precor ellipticals, and 4× Concept2 RowErgs.',
+    description: '2–3× Stair Climbers, 4+ standing ellipticals, and 4× indoor rowers.',
     defaultEnabled: true,
   },
 ];

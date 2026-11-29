@@ -233,6 +233,6 @@ export const EXERCISE_MEDIA: Record<string, ExerciseDemoMedia> = {
   'steady-stair-elliptical': {
     gifUrl: `${GIF_BASE}videos/2311-j9Q5crt.gif`,
     secondaryGifUrl: `${GIF_BASE}videos/2141-rjtuP6X.gif`,
-    caption: 'Tall posture on StairMaster StepMill or Octane Elliptical (Zone 2)',
+    caption: 'Tall posture on Stair Climber or Elliptical (Zone 2)',
   },
 };
