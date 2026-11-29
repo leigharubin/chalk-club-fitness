@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronRight,
   Clock,
@@ -27,6 +27,7 @@ import {
   WorkoutTemplate,
 } from '../types';
 import { getWeeklyStreak } from '../utils/coach';
+import { preloadExerciseGifs } from '../utils/gifPreloader';
 import { ExerciseDetailSheet } from './ExerciseDemoViewer';
 
 interface TodayScreenProps {
@@ -125,6 +126,28 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       single: item,
     }));
   })();
+
+  // Idle-preload the top 5 recommended exercise highlight GIFs on the Today card
+  const recommendedHighlightKey = recommendedWorkout.exercises
+    .slice(0, 5)
+    .map((item) => item.exerciseId)
+    .join(',');
+
+  useEffect(() => {
+    if (!recommendedHighlightKey) return;
+    return preloadExerciseGifs(recommendedHighlightKey.split(','));
+  }, [recommendedHighlightKey]);
+
+  // When a workout preview sheet opens, warm its exercise GIFs immediately
+  const previewExerciseKey = previewRows
+    .flatMap((row) => [row.single?.exerciseId, row.l?.exerciseId, row.k?.exerciseId])
+    .filter((id): id is string => Boolean(id))
+    .join(',');
+
+  useEffect(() => {
+    if (!previewExerciseKey) return;
+    return preloadExerciseGifs(previewExerciseKey.split(','), { immediate: true });
+  }, [previewExerciseKey]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

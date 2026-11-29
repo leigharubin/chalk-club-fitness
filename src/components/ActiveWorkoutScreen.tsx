@@ -33,6 +33,7 @@ import {
   getAvailableSwaps,
   getRecommendationForExercise,
 } from '../utils/coach';
+import { preloadExerciseGifs } from '../utils/gifPreloader';
 
 interface ActiveWorkoutScreenProps {
   session: ActiveSession | null;
@@ -102,6 +103,23 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     const id = window.setInterval(update, 15000);
     return () => window.clearInterval(id);
   }, [session]);
+
+  // Preload GIFs for all exercises in the current active workout so demos open instantly
+  const sessionExerciseKey = session
+    ? session.exercises
+        .flatMap((ex) => [
+          ex.exerciseId,
+          ex.exerciseIdByProfile?.leighton || '',
+          ex.exerciseIdByProfile?.kini || '',
+        ])
+        .filter(Boolean)
+        .join(',')
+    : '';
+
+  useEffect(() => {
+    if (!sessionExerciseKey) return;
+    return preloadExerciseGifs(sessionExerciseKey.split(','), { includeSecondary: true });
+  }, [sessionExerciseKey]);
 
   if (!session) {
     return (

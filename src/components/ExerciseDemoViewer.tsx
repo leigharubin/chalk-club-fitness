@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { MapPin, PlayCircle, Sparkles, X } from 'lucide-react';
-import { EXERCISE_MEDIA } from '../data/exerciseMedia';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { MapPin, PlayCircle, RefreshCw, Sparkles, X } from 'lucide-react';
+import { EXERCISE_MEDIA, getGifFallbackUrl } from '../data/exerciseMedia';
 import { Exercise, ProfileId } from '../types';
+import { isGifLoaded, markGifLoaded, preloadGifUrl } from '../utils/gifPreloader';
 
 interface ExerciseDemoViewerProps {
   exerciseId: string;
@@ -9,20 +10,84 @@ interface ExerciseDemoViewerProps {
   compact?: boolean;
 }
 
-export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
+export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = (props) => {
+  if (!EXERCISE_MEDIA[props.exerciseId]) return null;
+  return <ExerciseDemoViewerInner key={props.exerciseId} {...props} />;
+};
+
+const ExerciseDemoViewerInner: React.FC<ExerciseDemoViewerProps> = ({
   exerciseId,
   exerciseName,
   compact = false,
 }) => {
   const media = EXERCISE_MEDIA[exerciseId];
   const [activeIndex, setActiveIndex] = useState<0 | 1>(0);
-  const [loaded, setLoaded] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const primaryUrl = media
+    ? activeIndex === 1 && media.secondaryGifUrl
+      ? media.secondaryGifUrl
+      : media.gifUrl
+    : '';
+  const fallbackUrl = primaryUrl ? getGifFallbackUrl(primaryUrl) : null;
+  const activeUrl = useFallback && fallbackUrl ? fallbackUrl : primaryUrl;
+
+  const [loaded, setLoaded] = useState(() => (activeUrl ? isGifLoaded(activeUrl) : false));
   const [errored, setErrored] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  // Sync load/error flags whenever the resolved image URL or retry attempt changes
+  useLayoutEffect(() => {
+    if (!activeUrl) return;
+    setErrored(false);
+    const img = imgRef.current;
+    if (isGifLoaded(activeUrl) || (img && img.complete && img.naturalWidth > 0)) {
+      markGifLoaded(activeUrl);
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [activeUrl, retryCount]);
+
+  // Warm the secondary demo GIF in the background so toggling Demo 1 <-> Demo 2 is instant
+  useEffect(() => {
+    if (media?.secondaryGifUrl) {
+      void preloadGifUrl(media.secondaryGifUrl);
+    }
+  }, [media?.secondaryGifUrl]);
 
   if (!media) return null;
 
-  const activeUrl =
-    activeIndex === 1 && media.secondaryGifUrl ? media.secondaryGifUrl : media.gifUrl;
+  const handleLoad = () => {
+    markGifLoaded(activeUrl);
+    setLoaded(true);
+    setErrored(false);
+  };
+
+  const handleError = () => {
+    if (!useFallback && fallbackUrl) {
+      setUseFallback(true);
+      setLoaded(false);
+      return;
+    }
+    setLoaded(false);
+    setErrored(true);
+  };
+
+  const handleRetry = () => {
+    setUseFallback(false);
+    setErrored(false);
+    setLoaded(false);
+    setRetryCount((c) => c + 1);
+  };
+
+  const handleSelectDemo = (nextIndex: 0 | 1) => {
+    if (nextIndex === activeIndex) return;
+    setUseFallback(false);
+    setErrored(false);
+    setActiveIndex(nextIndex);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -52,6 +117,8 @@ export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
               color: '#5a5a66',
               fontWeight: 600,
               background: '#f6f5f0',
+              pointerEvents: 'none',
+              zIndex: 1,
             }}
           >
             Loading movement demo…
@@ -66,23 +133,50 @@ export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
               textAlign: 'center',
               color: '#5a5a66',
               fontWeight: 600,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 10,
             }}
           >
-            Demo GIF needs a quick cellular/Wi-Fi signal to load—check the setup cues below!
+            <span>
+              Demo GIF couldn’t load right now—check your connection or follow the setup cues below.
+            </span>
+            <button
+              type="button"
+              onClick={handleRetry}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 12px',
+                borderRadius: 999,
+                background: '#111114',
+                color: '#ffffff',
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            >
+              <RefreshCw size={12} /> Retry GIF
+            </button>
           </div>
         ) : (
           <img
-            key={activeUrl}
+            ref={imgRef}
+            key={`${activeUrl}-${retryCount}`}
             src={activeUrl}
             alt={`${exerciseName} form demonstration`}
-            loading="lazy"
-            onLoad={() => setLoaded(true)}
-            onError={() => setErrored(true)}
+            loading="eager"
+            decoding="async"
+            onLoad={handleLoad}
+            onError={handleError}
             style={{
               maxWidth: '100%',
               maxHeight: '100%',
               objectFit: 'contain',
-              display: loaded ? 'block' : 'none',
+              display: 'block',
+              opacity: loaded ? 1 : 0,
+              transition: 'opacity 140ms ease',
             }}
           />
         )}
@@ -102,6 +196,7 @@ export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
             alignItems: 'center',
             gap: 4,
             letterSpacing: '0.03em',
+            zIndex: 2,
           }}
         >
           <PlayCircle size={11} /> FORM GIF
@@ -118,15 +213,12 @@ export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
               background: 'rgba(15, 15, 18, 0.8)',
               padding: 3,
               borderRadius: 999,
+              zIndex: 2,
             }}
           >
             <button
               type="button"
-              onClick={() => {
-                setLoaded(false);
-                setErrored(false);
-                setActiveIndex(0);
-              }}
+              onClick={() => handleSelectDemo(0)}
               style={{
                 padding: '3px 8px',
                 borderRadius: 999,
@@ -140,11 +232,7 @@ export const ExerciseDemoViewer: React.FC<ExerciseDemoViewerProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setLoaded(false);
-                setErrored(false);
-                setActiveIndex(1);
-              }}
+              onClick={() => handleSelectDemo(1)}
               style={{
                 padding: '3px 8px',
                 borderRadius: 999,
