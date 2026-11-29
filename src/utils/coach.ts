@@ -1,4 +1,5 @@
 import { EXERCISES } from '../data/exercises';
+import { getPairedTemplatesForDay } from '../data/workouts';
 import {
   ActiveExerciseState,
   ActiveSession,
@@ -339,41 +340,161 @@ export function createActiveSession(
       : ['kini', 'leighton']
     : [primaryProfile];
 
-  const exercises: ActiveExerciseState[] = template.exercises.map((prescribed, index) => {
-    const resolved = resolveAvailableExercise(prescribed.exerciseId, disabledEquipmentIds);
-    return {
-      instanceId: `${template.id}-ex-${index}-${Date.now()}`,
-      exerciseId: resolved.id,
-      originalExerciseId: prescribed.exerciseId,
-      tag: prescribed.tag,
-      repsLabel: prescribed.repsLabel,
-      targetReps: prescribed.targetReps,
-      restSeconds: prescribed.restSeconds ?? resolved.defaultRestSeconds,
-      coachNote: prescribed.coachNote,
-      setsByProfile: {
-        leighton: buildPrefilledSets(
-          resolved,
-          profiles.leighton,
-          prescribed.sets,
-          prescribed.targetReps,
-          history
-        ),
-        kini: buildPrefilledSets(
-          resolved,
-          profiles.kini,
-          prescribed.sets,
-          prescribed.targetReps,
-          history
-        ),
-      },
-      ratingByProfile: {},
-      notesByProfile: {},
-    };
-  });
+  const paired =
+    template.owner !== 'partner' ? getPairedTemplatesForDay(template.dayNumber) : {};
+
+  let exercises: ActiveExerciseState[] = [];
+
+  if (paired.leighton && paired.kini) {
+    // Collect all unique sync slots in ascending order across Leighton & Kini
+    const slotNums = Array.from(
+      new Set([
+        ...paired.leighton.exercises.map((e, i) => e.syncSlot ?? i + 1),
+        ...paired.kini.exercises.map((e, i) => e.syncSlot ?? i + 1),
+      ])
+    ).sort((a, b) => a - b);
+
+    exercises = slotNums.map((slot, index) => {
+      const lPrescribed = paired.leighton!.exercises.find(
+        (e, i) => (e.syncSlot ?? i + 1) === slot
+      );
+      const kPrescribed = paired.kini!.exercises.find(
+        (e, i) => (e.syncSlot ?? i + 1) === slot
+      );
+
+      const fallbackPrescribed = lPrescribed || kPrescribed!;
+      const lEx = resolveAvailableExercise(
+        (lPrescribed || fallbackPrescribed).exerciseId,
+        disabledEquipmentIds
+      );
+      const kEx = resolveAvailableExercise(
+        (kPrescribed || fallbackPrescribed).exerciseId,
+        disabledEquipmentIds
+      );
+
+      const onlyProfile: ProfileId | undefined =
+        lPrescribed && !kPrescribed
+          ? 'leighton'
+          : !lPrescribed && kPrescribed
+          ? 'kini'
+          : undefined;
+
+      const primaryEx = primaryProfile === 'leighton' ? lEx : kEx;
+      const primaryPrescribed =
+        (primaryProfile === 'leighton' ? lPrescribed : kPrescribed) || fallbackPrescribed;
+
+      const isDiverged = !onlyProfile && lEx.id !== kEx.id;
+
+      return {
+        instanceId: `${template.id}-slot-${slot}-${index}-${Date.now()}`,
+        exerciseId: primaryEx.id,
+        exerciseIdByProfile: {
+          leighton: lEx.id,
+          kini: kEx.id,
+        },
+        originalExerciseId: primaryPrescribed.exerciseId,
+        isDiverged,
+        onlyProfile,
+        tag: primaryPrescribed.tag,
+        tagByProfile: {
+          leighton: lPrescribed?.tag,
+          kini: kPrescribed?.tag,
+        },
+        repsLabel: primaryPrescribed.repsLabel,
+        repsLabelByProfile: {
+          leighton: (lPrescribed || fallbackPrescribed).repsLabel,
+          kini: (kPrescribed || fallbackPrescribed).repsLabel,
+        },
+        targetReps: primaryPrescribed.targetReps,
+        targetRepsByProfile: {
+          leighton: (lPrescribed || fallbackPrescribed).targetReps,
+          kini: (kPrescribed || fallbackPrescribed).targetReps,
+        },
+        restSeconds: primaryPrescribed.restSeconds ?? primaryEx.defaultRestSeconds,
+        coachNote: {
+          leighton: lPrescribed?.coachNote?.leighton,
+          kini: kPrescribed?.coachNote?.kini,
+        },
+        setsByProfile: {
+          leighton: lPrescribed
+            ? buildPrefilledSets(
+                lEx,
+                profiles.leighton,
+                lPrescribed.sets,
+                lPrescribed.targetReps,
+                history
+              )
+            : [],
+          kini: kPrescribed
+            ? buildPrefilledSets(
+                kEx,
+                profiles.kini,
+                kPrescribed.sets,
+                kPrescribed.targetReps,
+                history
+              )
+            : [],
+        },
+        ratingByProfile: {},
+        notesByProfile: {},
+      };
+    });
+  } else {
+    // Partner Special (100% shared identical stations)
+    exercises = template.exercises.map((prescribed, index) => {
+      const resolved = resolveAvailableExercise(prescribed.exerciseId, disabledEquipmentIds);
+      return {
+        instanceId: `${template.id}-ex-${index}-${Date.now()}`,
+        exerciseId: resolved.id,
+        exerciseIdByProfile: {
+          leighton: resolved.id,
+          kini: resolved.id,
+        },
+        originalExerciseId: prescribed.exerciseId,
+        isDiverged: false,
+        tag: prescribed.tag,
+        tagByProfile: {
+          leighton: prescribed.tag,
+          kini: prescribed.tag,
+        },
+        repsLabel: prescribed.repsLabel,
+        repsLabelByProfile: {
+          leighton: prescribed.repsLabel,
+          kini: prescribed.repsLabel,
+        },
+        targetReps: prescribed.targetReps,
+        targetRepsByProfile: {
+          leighton: prescribed.targetReps,
+          kini: prescribed.targetReps,
+        },
+        restSeconds: prescribed.restSeconds ?? resolved.defaultRestSeconds,
+        coachNote: prescribed.coachNote,
+        setsByProfile: {
+          leighton: buildPrefilledSets(
+            resolved,
+            profiles.leighton,
+            prescribed.sets,
+            prescribed.targetReps,
+            history
+          ),
+          kini: buildPrefilledSets(
+            resolved,
+            profiles.kini,
+            prescribed.sets,
+            prescribed.targetReps,
+            history
+          ),
+        },
+        ratingByProfile: {},
+        notesByProfile: {},
+      };
+    });
+  }
 
   return {
     id: `session-${Date.now()}`,
     templateId: template.id,
+    dayNumber: template.dayNumber,
     templateTitle: template.title,
     focusTag: template.focusTag,
     startedAt: new Date().toISOString(),

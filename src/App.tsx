@@ -113,26 +113,28 @@ export function App() {
     let grandTotalCompletedSets = 0;
 
     for (const participantId of session.participants) {
-      const exerciseLogs: CompletedExerciseLog[] = session.exercises.map((exState) => {
-        const exDef = EXERCISES[exState.exerciseId];
-        const sets = exState.setsByProfile[participantId] || [];
-        // If user hit Finish without tapping individual checkmarks, keep logged sets as completed if they didn't check any at all
-        const anyChecked = sets.some((s) => s.completed);
-        const normalizedSets = anyChecked
-          ? sets
-          : sets.map((s) => ({ ...s, completed: true }));
-        grandTotalCompletedSets += normalizedSets.filter((s) => s.completed).length;
+      const exerciseLogs: CompletedExerciseLog[] = session.exercises
+        .filter((exState) => !exState.onlyProfile || exState.onlyProfile === participantId)
+        .map((exState) => {
+          const exId = exState.exerciseIdByProfile?.[participantId] || exState.exerciseId;
+          const exDef = EXERCISES[exId];
+          const sets = exState.setsByProfile[participantId] || [];
+          const anyChecked = sets.some((s) => s.completed);
+          const normalizedSets = anyChecked
+            ? sets
+            : sets.map((s) => ({ ...s, completed: true }));
+          grandTotalCompletedSets += normalizedSets.filter((s) => s.completed).length;
 
-        return {
-          exerciseId: exState.exerciseId,
-          exerciseName: exDef?.name || exState.exerciseId,
-          category: exDef?.category || 'strength',
-          loggingType: exDef?.loggingType || 'weight_reps',
-          sets: normalizedSets,
-          rating: exState.ratingByProfile[participantId],
-          note: exState.notesByProfile[participantId],
-        };
-      });
+          return {
+            exerciseId: exId,
+            exerciseName: exDef?.name || exId,
+            category: exDef?.category || 'strength',
+            loggingType: exDef?.loggingType || 'weight_reps',
+            sets: normalizedSets,
+            rating: exState.ratingByProfile[participantId],
+            note: exState.notesByProfile[participantId],
+          };
+        });
 
       const partnerId: ProfileId = participantId === 'leighton' ? 'kini' : 'leighton';
 
@@ -151,9 +153,12 @@ export function App() {
         runLocation: session.runLocation,
       });
 
-      // Advance this participant's flexible 5-day rotation pointer
+      // Advance this participant's flexible 5-day rotation pointer (stays in sync across Leighton & Kini!)
       const rotation = getTemplatesForProfile(participantId);
-      const matchedIdx = rotation.findIndex((t) => t.id === session.templateId);
+      const matchedIdx =
+        session.dayNumber && session.dayNumber >= 1 && session.dayNumber <= rotation.length
+          ? session.dayNumber - 1
+          : rotation.findIndex((t) => t.id === session.templateId);
       const currentIdx = nextProfiles[participantId].nextRotationIndex;
       const nextIdx =
         matchedIdx >= 0

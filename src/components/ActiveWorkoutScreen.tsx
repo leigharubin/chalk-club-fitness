@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Clock,
   Flame,
+  GitFork,
   Info,
   MapPin,
   Plus,
@@ -57,6 +58,18 @@ const RUN_LOCATIONS: Array<NonNullable<ActiveSession['runLocation']>> = [
   'East River Waterfront',
 ];
 
+function getExerciseIdForProfile(exState: ActiveExerciseState, profileId: ProfileId): string {
+  return exState.exerciseIdByProfile?.[profileId] || exState.exerciseId;
+}
+
+function getRepsLabelForProfile(exState: ActiveExerciseState, profileId: ProfileId): string {
+  return exState.repsLabelByProfile?.[profileId] || exState.repsLabel;
+}
+
+function getTargetRepsForProfile(exState: ActiveExerciseState, profileId: ProfileId): number {
+  return exState.targetRepsByProfile?.[profileId] ?? exState.targetReps;
+}
+
 export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
   session,
   activeProfile,
@@ -74,7 +87,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
   const [cooldownOpen, setCooldownOpen] = useState(false);
   const [expandedCoachIds, setExpandedCoachIds] = useState<Record<string, boolean>>({});
   const [cardProfileMap, setCardProfileMap] = useState<Record<string, ProfileId>>({});
-  const [swapTargetInstanceId, setSwapTargetInstanceId] = useState<string | null>(null);
+  const [swapTarget, setSwapTarget] = useState<{ instanceId: string; profileId: ProfileId } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
@@ -109,7 +122,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
           No Workout Running Yet
         </h2>
         <p className="small muted" style={{ maxWidth: 300, margin: 0 }}>
-          Head to <strong>Today</strong> to launch your next Chalk Williamsburg workout—solo or in Partner Mode!
+          Head to <strong>Today</strong> to launch Day 1 at Chalk Gyms Williamsburg—together or solo!
         </p>
         <button className="btn-primary" style={{ maxWidth: 240, marginTop: 6 }} onClick={onGoToToday}>
           Pick Today’s Workout
@@ -120,11 +133,22 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
 
   const template = getTemplateById(session.templateId);
 
+  // Filter out solo-only cards belonging to the other person if currently in Solo Mode
+  const visibleExercises = session.exercises.filter((ex) => {
+    if (!session.isPartnerMode && ex.onlyProfile && ex.onlyProfile !== session.primaryProfile) {
+      return false;
+    }
+    return true;
+  });
+
   // Calculate overall progress across active participants
   let totalSets = 0;
   let completedSets = 0;
-  for (const ex of session.exercises) {
-    for (const p of session.participants) {
+  for (const ex of visibleExercises) {
+    const activeForCard = ex.onlyProfile
+      ? session.participants.filter((p) => p === ex.onlyProfile)
+      : session.participants;
+    for (const p of activeForCard) {
       const sets = ex.setsByProfile[p] || [];
       totalSets += sets.length;
       completedSets += sets.filter((s) => s.completed).length;
@@ -146,9 +170,10 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     });
   };
 
-  const getViewingProfile = (instanceId: string): ProfileId => {
+  const getViewingProfile = (exState: ActiveExerciseState): ProfileId => {
+    if (exState.onlyProfile) return exState.onlyProfile;
     if (!session.isPartnerMode) return session.primaryProfile;
-    return cardProfileMap[instanceId] || activeProfile;
+    return cardProfileMap[exState.instanceId] || activeProfile;
   };
 
   const updateExercise = (
@@ -184,7 +209,8 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     profileId: ProfileId,
     setId: string
   ) => {
-    const exDef = EXERCISES[exState.exerciseId];
+    const exId = getExerciseIdForProfile(exState, profileId);
+    const exDef = EXERCISES[exId];
     const targetSet = exState.setsByProfile[profileId].find((s) => s.id === setId);
     const becomingComplete = targetSet ? !targetSet.completed : false;
 
@@ -206,6 +232,8 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
   const handleAddSet = (exState: ActiveExerciseState, profileId: ProfileId) => {
     const current = exState.setsByProfile[profileId];
     const last = current[current.length - 1];
+    const exId = getExerciseIdForProfile(exState, profileId);
+    const targetReps = getTargetRepsForProfile(exState, profileId);
     updateExercise(exState.instanceId, (ex) => ({
       ...ex,
       setsByProfile: {
@@ -213,9 +241,9 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         [profileId]: [
           ...current,
           {
-            id: `${ex.exerciseId}-${profileId}-extra-${Date.now()}`,
+            id: `${exId}-${profileId}-extra-${Date.now()}`,
             weight: last?.weight ?? 0,
-            reps: last?.reps ?? ex.targetReps,
+            reps: last?.reps ?? targetReps,
             distanceMiles: last?.distanceMiles,
             paceNote: last?.paceNote,
             completed: false,
@@ -239,31 +267,81 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     }));
   };
 
-  const handleSwapExercise = (instanceId: string, newExerciseId: string) => {
+  const handleSwapExercise = (instanceId: string, forProfile: ProfileId, newExerciseId: string) => {
     const newEx = EXERCISES[newExerciseId];
     if (!newEx) return;
     updateExercise(instanceId, (ex) => {
-      const setCountL = ex.setsByProfile.leighton.length;
-      const setCountK = ex.setsByProfile.kini.length;
+      // If it's a shared Together station in Partner Mode, swap BOTH profiles so they stay together!
+      // If it's already a Split Station or Solo finisher, swap only the viewing person's exercise!
+      const swapBoth = session.isPartnerMode && !ex.isDiverged && !ex.onlyProfile;
+      if (swapBoth) {
+        const setCountL = ex.setsByProfile.leighton.length || 3;
+        const setCountK = ex.setsByProfile.kini.length || 3;
+        return {
+          ...ex,
+          exerciseId: newEx.id,
+          exerciseIdByProfile: { leighton: newEx.id, kini: newEx.id },
+          isDiverged: false,
+          restSeconds: newEx.defaultRestSeconds,
+          setsByProfile: {
+            leighton: buildPrefilledSets(
+              newEx,
+              profiles.leighton,
+              setCountL,
+              getTargetRepsForProfile(ex, 'leighton'),
+              history
+            ),
+            kini: buildPrefilledSets(
+              newEx,
+              profiles.kini,
+              setCountK,
+              getTargetRepsForProfile(ex, 'kini'),
+              history
+            ),
+          },
+          ratingByProfile: {},
+        };
+      }
+
+      const nextByProfile = {
+        leighton: getExerciseIdForProfile(ex, 'leighton'),
+        kini: getExerciseIdForProfile(ex, 'kini'),
+        [forProfile]: newEx.id,
+      };
+      const setCount = ex.setsByProfile[forProfile].length || 3;
       return {
         ...ex,
-        exerciseId: newEx.id,
-        restSeconds: newEx.defaultRestSeconds,
+        exerciseId: forProfile === session.primaryProfile ? newEx.id : ex.exerciseId,
+        exerciseIdByProfile: nextByProfile,
+        isDiverged: !ex.onlyProfile && nextByProfile.leighton !== nextByProfile.kini,
         setsByProfile: {
-          leighton: buildPrefilledSets(newEx, profiles.leighton, setCountL, ex.targetReps, history),
-          kini: buildPrefilledSets(newEx, profiles.kini, setCountK, ex.targetReps, history),
+          ...ex.setsByProfile,
+          [forProfile]: buildPrefilledSets(
+            newEx,
+            profiles[forProfile],
+            setCount,
+            getTargetRepsForProfile(ex, forProfile),
+            history
+          ),
         },
-        ratingByProfile: {},
+        ratingByProfile: {
+          ...ex.ratingByProfile,
+          [forProfile]: undefined,
+        },
       };
     });
-    setSwapTargetInstanceId(null);
+    setSwapTarget(null);
   };
 
-  const swapTargetExState = swapTargetInstanceId
-    ? session.exercises.find((e) => e.instanceId === swapTargetInstanceId)
+  const swapTargetExState = swapTarget
+    ? session.exercises.find((e) => e.instanceId === swapTarget.instanceId)
     : null;
-  const swapOptions = swapTargetExState
-    ? getAvailableSwaps(swapTargetExState.exerciseId, disabledEquipmentIds)
+  const swapCurrentExId =
+    swapTargetExState && swapTarget
+      ? getExerciseIdForProfile(swapTargetExState, swapTarget.profileId)
+      : null;
+  const swapOptions = swapCurrentExId
+    ? getAvailableSwaps(swapCurrentExId, disabledEquipmentIds)
     : [];
 
   return (
@@ -276,12 +354,15 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               <span className={`pill ${session.isPartnerMode ? 'pill-partner' : 'pill-accent'}`}>
                 {session.isPartnerMode ? (
                   <>
-                    <Users size={11} /> Partner Mode · Leighton + Kini
+                    <Users size={11} /> Synced Partner Mode
                   </>
                 ) : (
                   <>{profiles[session.primaryProfile].name} · Solo</>
                 )}
               </span>
+              {session.dayNumber && session.dayNumber <= 5 && (
+                <span className="pill">Day {session.dayNumber} of 5</span>
+              )}
               <span className="pill tabular">
                 <Clock size={11} /> {elapsedMinutes} min
               </span>
@@ -359,7 +440,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Flame size={17} color="var(--warn)" />
               <span style={{ fontWeight: 700, fontSize: 14 }}>
-                Tailored Warm-Up
+                Shared Warm-Up
               </span>
               <span className="pill" style={{ fontSize: 10 }}>
                 {session.warmupDone.filter(Boolean).length}/{template.warmup.length}
@@ -407,23 +488,35 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
       )}
 
       {/* Exercise Cards */}
-      {session.exercises.map((exState, index) => {
-        const exDef = EXERCISES[exState.exerciseId];
+      {visibleExercises.map((exState, index) => {
+        const viewingProfileId = getViewingProfile(exState);
+        const viewingProfile = profiles[viewingProfileId];
+        const viewingExId = getExerciseIdForProfile(exState, viewingProfileId);
+        const exDef = EXERCISES[viewingExId];
         if (!exDef) return null;
 
-        const viewingProfileId = getViewingProfile(exState.instanceId);
-        const viewingProfile = profiles[viewingProfileId];
+        const leightonExDef = EXERCISES[getExerciseIdForProfile(exState, 'leighton')];
+        const kiniExDef = EXERCISES[getExerciseIdForProfile(exState, 'kini')];
+
         const viewingSets = exState.setsByProfile[viewingProfileId] || [];
         const viewingRating = exState.ratingByProfile[viewingProfileId];
+        const viewingRepsLabel = getRepsLabelForProfile(exState, viewingProfileId);
+        const viewingTargetReps = getTargetRepsForProfile(exState, viewingProfileId);
+        const viewingTag = exState.tagByProfile?.[viewingProfileId] || exState.tag;
+
         const rec = getRecommendationForExercise(
           exDef,
           viewingProfile,
-          exState.targetReps,
+          viewingTargetReps,
           history
         );
         const coachExpanded = expandedCoachIds[exState.instanceId] ?? false;
 
-        const allParticipantsDone = session.participants.every((p) => {
+        const activeParticipantsForCard = exState.onlyProfile
+          ? session.participants.filter((p) => p === exState.onlyProfile)
+          : session.participants;
+
+        const allParticipantsDone = activeParticipantsForCard.every((p) => {
           const sList = exState.setsByProfile[p] || [];
           return sList.length > 0 && sList.every((s) => s.completed);
         });
@@ -450,22 +543,40 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                   <span className="pill" style={{ fontSize: 10, padding: '2px 7px' }}>
                     #{index + 1}
                   </span>
-                  {exState.tag && (
+
+                  {/* Partner sync status pill */}
+                  {session.isPartnerMode && (
+                    exState.onlyProfile ? (
+                      <span
+                        className={`pill ${exState.onlyProfile === 'kini' ? 'pill-coral' : 'pill-lime'}`}
+                        style={{ fontSize: 10, padding: '2px 8px' }}
+                      >
+                        {exState.onlyProfile === 'kini' ? 'Kini Only' : 'Leighton Only'}
+                      </span>
+                    ) : exState.isDiverged ? (
+                      <span className="pill" style={{ fontSize: 10, padding: '2px 8px' }}>
+                        <GitFork size={10} /> Split Station
+                      </span>
+                    ) : (
+                      <span className="pill pill-partner" style={{ fontSize: 10, padding: '2px 8px' }}>
+                        <Users size={10} /> Together
+                      </span>
+                    )
+                  )}
+
+                  {viewingTag && (
                     <span
                       className={`pill ${
-                        exState.tag === 'Weighted Abs' || exState.tag === 'Functional Core'
+                        viewingTag === 'Weighted Abs' || viewingTag === 'Functional Core'
                           ? 'pill-accent'
                           : ''
                       }`}
                       style={{ fontSize: 10, padding: '2px 8px' }}
                     >
-                      {exState.tag === 'Weighted Abs' || exState.tag === 'Functional Core' ? '🔥 ' : ''}
-                      {exState.tag}
+                      {viewingTag === 'Weighted Abs' || viewingTag === 'Functional Core' ? '🔥 ' : ''}
+                      {viewingTag}
                     </span>
                   )}
-                  <span className="xsmall muted" style={{ fontWeight: 600 }}>
-                    {exDef.muscleGroup}
-                  </span>
                 </div>
 
                 <h3
@@ -479,6 +590,15 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                 >
                   {exDef.name}
                 </h3>
+
+                {/* Subtle split station pairing hint */}
+                {session.isPartnerMode && exState.isDiverged && leightonExDef && kiniExDef && (
+                  <div className="xsmall muted" style={{ marginTop: 3 }}>
+                    {viewingProfileId === 'leighton'
+                      ? `Meanwhile Kini does: ${kiniExDef.name}`
+                      : `Meanwhile Leighton does: ${leightonExDef.name}`}
+                  </div>
+                )}
 
                 <div
                   className="xsmall muted"
@@ -495,15 +615,17 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                   type="button"
                   className="btn-secondary"
                   style={{ minHeight: 34, padding: '6px 9px', fontSize: 11, flexShrink: 0 }}
-                  onClick={() => setSwapTargetInstanceId(exState.instanceId)}
+                  onClick={() =>
+                    setSwapTarget({ instanceId: exState.instanceId, profileId: viewingProfileId })
+                  }
                 >
                   <ArrowLeftRight size={13} /> Swap
                 </button>
               )}
             </div>
 
-            {/* Partner Mode Inside-Card Switcher */}
-            {session.isPartnerMode && (
+            {/* Partner Mode Inside-Card Switcher (hidden on solo-only finishers) */}
+            {session.isPartnerMode && !exState.onlyProfile && (
               <div className="partner-tab-bar">
                 <button
                   type="button"
@@ -549,7 +671,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     <Sparkles size={10} /> {rec.progressionLabel}
                   </span>
                   <span className="xsmall muted" style={{ fontWeight: 600 }}>
-                    Target: {exState.repsLabel}
+                    Target: {viewingRepsLabel}
                   </span>
                 </div>
 
@@ -610,7 +732,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               )}
             </div>
 
-            {/* Set Logger Table (Adapts cleanly for Strength, Timed Carry, Bodyweight, and Running/Cardio!) */}
+            {/* Set Logger Table */}
             {isCardioRun ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {viewingSets.map((s) => (
@@ -737,7 +859,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                         type="text"
                         className="text-input"
                         style={{ height: 40 }}
-                        placeholder="e.g., Stair Climber Lv 6"
+                        placeholder="e.g., StairMaster Lv 6"
                         value={s.paceNote ?? ''}
                         onChange={(e) =>
                           handleSetFieldChange(
@@ -766,7 +888,11 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                 <div className="set-grid-header">
                   <span>Set</span>
                   <span style={{ textAlign: 'center' }}>
-                    {isBodyweight ? 'Load' : `Lbs (${exDef.weightUnitNote.includes('per dumbbell') ? 'per DB' : 'total'})`}
+                    {isBodyweight
+                      ? 'Load'
+                      : exDef.id === 'assisted-pullup-dip'
+                      ? 'Assist (lbs)'
+                      : `Lbs (${exDef.weightUnitNote.includes('per dumbbell') ? 'per DB' : 'total'})`}
                   </span>
                   <span style={{ textAlign: 'center' }}>
                     {isTimedWeight ? 'Seconds' : 'Reps'}
@@ -998,8 +1124,8 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
       </div>
 
       {/* Machine Is Taken — Swap Exercise Bottom Sheet */}
-      {swapTargetExState && (
-        <div className="sheet-backdrop" onClick={() => setSwapTargetInstanceId(null)}>
+      {swapTarget && swapTargetExState && (
+        <div className="sheet-backdrop" onClick={() => setSwapTarget(null)}>
           <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div>
               <span className="pill pill-accent" style={{ marginBottom: 6 }}>
@@ -1010,7 +1136,9 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               </h3>
               <p className="xsmall muted" style={{ margin: '4px 0 0' }}>
                 Same muscles targeted on other available Chalk Williamsburg equipment—with weights auto-calibrated for{' '}
-                {session.isPartnerMode ? 'both Leighton & Kini' : profiles[session.primaryProfile].name}.
+                {session.isPartnerMode && !swapTargetExState.isDiverged && !swapTargetExState.onlyProfile
+                  ? 'both Leighton & Kini'
+                  : profiles[swapTarget.profileId].name}.
               </p>
             </div>
 
@@ -1021,21 +1149,28 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                 const recL = getRecommendationForExercise(
                   alt,
                   profiles.leighton,
-                  swapTargetExState.targetReps,
+                  getTargetRepsForProfile(swapTargetExState, 'leighton'),
                   history
                 );
                 const recK = getRecommendationForExercise(
                   alt,
                   profiles.kini,
-                  swapTargetExState.targetReps,
+                  getTargetRepsForProfile(swapTargetExState, 'kini'),
                   history
                 );
+                const showBothWeights =
+                  session.isPartnerMode &&
+                  !swapTargetExState.isDiverged &&
+                  !swapTargetExState.onlyProfile;
+
                 return (
                   <button
                     key={alt.id}
                     type="button"
                     className="rotation-card"
-                    onClick={() => handleSwapExercise(swapTargetExState.instanceId, alt.id)}
+                    onClick={() =>
+                      handleSwapExercise(swapTargetExState.instanceId, swapTarget.profileId, alt.id)
+                    }
                   >
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 14 }}>{alt.name}</div>
@@ -1045,12 +1180,12 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                         {alt.loggingType !== 'bodyweight_reps' && (
                           <>
-                            {(session.isPartnerMode || session.primaryProfile === 'leighton') && (
+                            {(showBothWeights || swapTarget.profileId === 'leighton') && (
                               <span className="pill pill-lime" style={{ fontSize: 10 }}>
                                 Leighton: {recL.suggestedWeight} lbs
                               </span>
                             )}
-                            {(session.isPartnerMode || session.primaryProfile === 'kini') && (
+                            {(showBothWeights || swapTarget.profileId === 'kini') && (
                               <span className="pill pill-coral" style={{ fontSize: 10 }}>
                                 Kini: {recK.suggestedWeight} lbs
                               </span>
@@ -1068,7 +1203,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
             <button
               className="btn-ghost"
               style={{ justifyContent: 'center' }}
-              onClick={() => setSwapTargetInstanceId(null)}
+              onClick={() => setSwapTarget(null)}
             >
               Keep Current Exercise
             </button>

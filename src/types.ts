@@ -39,6 +39,7 @@ export interface Exercise {
 }
 
 export interface PrescribedExercise {
+  syncSlot?: number; // pairs Leighton's & Kini's exercises on the same day when training together
   exerciseId: string;
   sets: number;
   repsLabel: string; // e.g. "8-10", "12 each", "45 sec", "35 min"
@@ -57,7 +58,7 @@ export interface GuidedStep {
 export interface WorkoutTemplate {
   id: string;
   owner: ProfileId | 'partner';
-  dayNumber: number; // 1..5 for personal rotations, 6..7 for partner specials
+  dayNumber: number; // 1..5 synced rotation, 6..7 bonus specials
   title: string;
   subtitle: string;
   focusTag: 'Strength' | 'Cross-Training' | 'Cardio & Run' | 'Golf & Power' | 'Partner';
@@ -91,11 +92,17 @@ export interface LoggedSet {
 
 export interface ActiveExerciseState {
   instanceId: string;
-  exerciseId: string;
+  exerciseId: string; // primary fallback ID
+  exerciseIdByProfile: Record<ProfileId, string>;
   originalExerciseId: string;
+  isDiverged: boolean; // true when Leighton & Kini do different exercises at this slot
+  onlyProfile?: ProfileId; // e.g., Kini-only optional steady cardio finisher
   tag?: PrescribedExercise['tag'];
+  tagByProfile?: Partial<Record<ProfileId, PrescribedExercise['tag']>>;
   repsLabel: string;
+  repsLabelByProfile: Record<ProfileId, string>;
   targetReps: number;
+  targetRepsByProfile: Record<ProfileId, number>;
   restSeconds: number;
   coachNote?: Partial<Record<ProfileId, string>>;
   setsByProfile: Record<ProfileId, LoggedSet[]>;
@@ -106,6 +113,7 @@ export interface ActiveExerciseState {
 export interface ActiveSession {
   id: string;
   templateId: string;
+  dayNumber?: number;
   templateTitle: string;
   focusTag: WorkoutTemplate['focusTag'];
   startedAt: string; // ISO
@@ -146,6 +154,8 @@ export interface CompletedWorkout {
 }
 
 export interface AppState {
+  schemaVersion: number;
+  programStartDate: string; // YYYY-MM-DD
   activeProfile: ProfileId;
   theme: ThemeMode;
   profiles: Record<ProfileId, ProfileSettings>;

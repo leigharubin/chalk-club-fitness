@@ -8,12 +8,18 @@ import {
   Sparkles,
   Users,
   MapPin,
+  GitFork,
 } from 'lucide-react';
 import { EXERCISES } from '../data/exercises';
-import { getPartnerTemplates, getTemplatesForProfile } from '../data/workouts';
+import {
+  getPairedTemplatesForDay,
+  getPartnerTemplates,
+  getTemplatesForProfile,
+} from '../data/workouts';
 import {
   ActiveSession,
   CompletedWorkout,
+  PrescribedExercise,
   ProfileId,
   ProfileSettings,
   WorkoutTemplate,
@@ -29,6 +35,29 @@ interface TodayScreenProps {
   onResumeWorkout: () => void;
 }
 
+function getSyncStatsForDay(dayNumber: number): { shared: number; split: number } | null {
+  const { leighton, kini } = getPairedTemplatesForDay(dayNumber);
+  if (!leighton || !kini) return null;
+  const slots = Array.from(
+    new Set([
+      ...leighton.exercises.map((e, i) => e.syncSlot ?? i + 1),
+      ...kini.exercises.map((e, i) => e.syncSlot ?? i + 1),
+    ])
+  );
+  let shared = 0;
+  let split = 0;
+  for (const slot of slots) {
+    const l = leighton.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
+    const k = kini.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
+    if (l && k && l.exerciseId === k.exerciseId) {
+      shared += 1;
+    } else {
+      split += 1;
+    }
+  }
+  return { shared, split };
+}
+
 export const TodayScreen: React.FC<TodayScreenProps> = ({
   activeProfile,
   profiles,
@@ -37,7 +66,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   onStartWorkout,
   onResumeWorkout,
 }) => {
-  const [partnerMode, setPartnerMode] = useState(false);
+  // Default to Train Together (Partner Mode) since Leighton & Kini train together and only diverge where needed
+  const [partnerMode, setPartnerMode] = useState(true);
   const [previewTemplate, setPreviewTemplate] = useState<WorkoutTemplate | null>(null);
 
   const profile = profiles[activeProfile];
@@ -47,6 +77,47 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const nextIndex = profile.nextRotationIndex % rotation.length;
   const recommendedWorkout = rotation[nextIndex];
   const streak = getWeeklyStreak(history, activeProfile);
+
+  const isDayOneKickoff = streak.totalWorkouts === 0 && recommendedWorkout.dayNumber === 1;
+  const recommendedSync = getSyncStatsForDay(recommendedWorkout.dayNumber);
+
+  type PreviewRow = {
+    slot: number;
+    l?: PrescribedExercise;
+    k?: PrescribedExercise;
+    single?: PrescribedExercise;
+  };
+
+  // Build preview rows (paired when Partner Mode is ON and template is a Day 1-5 synced workout)
+  const previewRows: PreviewRow[] = (() => {
+    if (!previewTemplate) return [];
+    const paired =
+      partnerMode && previewTemplate.owner !== 'partner'
+        ? getPairedTemplatesForDay(previewTemplate.dayNumber)
+        : {};
+
+    if (paired.leighton && paired.kini) {
+      const slots = Array.from(
+        new Set([
+          ...paired.leighton.exercises.map((e, i) => e.syncSlot ?? i + 1),
+          ...paired.kini.exercises.map((e, i) => e.syncSlot ?? i + 1),
+        ])
+      ).sort((a, b) => a - b);
+
+      return slots.map((slot) => {
+        const l = paired.leighton!.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
+        const k = paired.kini!.exercises.find((e, i) => (e.syncSlot ?? i + 1) === slot);
+        return { slot, l, k };
+      });
+    }
+
+    return previewTemplate.exercises.map((item, idx) => ({
+      slot: idx + 1,
+      l: previewTemplate.owner === 'kini' ? undefined : item,
+      k: previewTemplate.owner === 'leighton' ? undefined : item,
+      single: item,
+    }));
+  })();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -65,10 +136,12 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               margin: '4px 0 2px',
             }}
           >
-            Hey {profile.name}
+            {partnerMode ? 'Leighton & Kini' : `Hey ${profile.name}`}
           </h1>
           <p className="xsmall muted" style={{ margin: 0 }}>
-            {profile.tagline}
+            {partnerMode
+              ? 'Synced 5-Day Chalk Program · Diverge only where goals differ'
+              : profile.tagline}
           </p>
         </div>
 
@@ -116,7 +189,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               {activeSession.templateTitle}
             </div>
             <div className="xsmall muted">
-              {activeSession.isPartnerMode ? 'Train Together Mode (Leighton + Kini)' : `Solo · ${profiles[activeSession.primaryProfile].name}`}
+              {activeSession.isPartnerMode
+                ? 'Train Together Mode (Leighton + Kini)'
+                : `Solo · ${profiles[activeSession.primaryProfile].name}`}
             </div>
           </div>
           <button
@@ -159,8 +234,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </div>
             <div className="xsmall muted">
               {partnerMode
-                ? `Synced! Both Leighton & Kini’s weights will show on every set.`
-                : `Working out with ${otherProfile.name} today? Sync to one workout with separate weights.`}
+                ? 'Synced! Shared Chalk stations + auto split-stations where your goals differ.'
+                : `Solo ${profile.name} view. Toggle on whenever you’re lifting with ${otherProfile.name}.`}
             </div>
           </div>
         </div>
@@ -172,14 +247,25 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
       {/* Recommended Next Workout Hero Card */}
       <div className={`hero-card ${partnerMode ? 'partner-glow' : ''}`}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
           <span className={`pill ${partnerMode ? 'pill-partner' : 'pill-accent'}`}>
             <Sparkles size={12} />
-            {partnerMode ? 'Partner Ready · Next Up' : `Recommended · Day ${recommendedWorkout.dayNumber} of 5`}
+            {isDayOneKickoff
+              ? 'Program Starts Today · Day 1'
+              : partnerMode
+              ? `Synced Together · Day ${recommendedWorkout.dayNumber} of 5`
+              : `Recommended · Day ${recommendedWorkout.dayNumber} of 5`}
           </span>
-          <span className="pill">
-            <Clock size={11} /> ~{recommendedWorkout.estimatedMinutes} min
-          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {partnerMode && recommendedSync && (
+              <span className="pill" style={{ fontSize: 10 }}>
+                {recommendedSync.shared} together · {recommendedSync.split} split
+              </span>
+            )}
+            <span className="pill">
+              <Clock size={11} /> ~{recommendedWorkout.estimatedMinutes} min
+            </span>
+          </div>
         </div>
 
         <h2
@@ -221,7 +307,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             onClick={() => onStartWorkout(recommendedWorkout, partnerMode)}
           >
             <Play size={16} fill="currentColor" />
-            {partnerMode ? 'Start Together (Leighton + Kini)' : `Start ${profile.name}’s Workout`}
+            {isDayOneKickoff && partnerMode
+              ? 'Start Day 1 Together'
+              : partnerMode
+              ? `Start Day ${recommendedWorkout.dayNumber} Together`
+              : `Start ${profile.name}’s Day ${recommendedWorkout.dayNumber}`}
           </button>
           <button
             className="btn-secondary"
@@ -233,65 +323,20 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         </div>
       </div>
 
-      {/* Partner Specials when Partner Mode is active (or available anytime) */}
+      {/* Synced 5-Day Flexible Rotation */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="section-header">
           <div>
-            <h3 className="section-title">
-              {partnerMode ? 'Built for Training Together' : 'Flexible 5-Day Rotation'}
-            </h3>
+            <h3 className="section-title">Synced 5-Day Rotation</h3>
             <p className="xsmall muted" style={{ margin: '2px 0 0' }}>
-              {partnerMode
-                ? 'Quick dumbbell & cable stations so you can swap turns seamlessly at Chalk'
-                : 'Pick any workout whenever you go — zero guilt if you skip a day'}
+              Every day matches up for Leighton & Kini—tap any day to preview shared & split stations
             </p>
           </div>
         </div>
 
-        {partnerMode &&
-          partnerSpecials.map((tpl) => (
-            <div key={tpl.id} className="rotation-card" style={{ borderColor: 'var(--border-strong)' }}>
-              <div
-                className="day-badge"
-                style={{
-                  background: 'linear-gradient(135deg, var(--lime), var(--coral))',
-                  color: '#111114',
-                  borderColor: 'transparent',
-                }}
-              >
-                <Users size={16} />
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, fontSize: 14 }}>{tpl.title}</span>
-                </div>
-                <div className="xsmall muted" style={{ marginTop: 2 }}>
-                  {tpl.subtitle}
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                  <span className="xsmall muted">~{tpl.estimatedMinutes} min</span>
-                  <span className="xsmall muted">·</span>
-                  <span className="xsmall muted">{tpl.exercises.length} exercises</span>
-                </div>
-              </div>
-              <button
-                className="btn-secondary"
-                style={{ padding: '8px 12px', minHeight: 36 }}
-                onClick={() => setPreviewTemplate(tpl)}
-              >
-                Open
-              </button>
-            </div>
-          ))}
-
-        {partnerMode && (
-          <div className="section-header" style={{ marginTop: 6 }}>
-            <h3 className="section-title">{profile.name}’s 5-Day Plan (Syncable Together)</h3>
-          </div>
-        )}
-
         {rotation.map((tpl, idx) => {
           const isNext = idx === nextIndex;
+          const syncStats = getSyncStatsForDay(tpl.dayNumber);
           return (
             <button
               key={tpl.id}
@@ -306,17 +351,27 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 700, fontSize: 14 }}>{tpl.title}</span>
-                  {isNext && <span className="pill pill-accent" style={{ fontSize: 10, padding: '2px 7px' }}>Next</span>}
+                  {isNext && (
+                    <span className="pill pill-accent" style={{ fontSize: 10, padding: '2px 7px' }}>
+                      {isDayOneKickoff ? 'Today' : 'Next'}
+                    </span>
+                  )}
                 </div>
                 <div className="xsmall muted" style={{ marginTop: 2 }}>
                   {tpl.subtitle}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                   <span className="pill" style={{ fontSize: 10, padding: '2px 7px' }}>
                     {tpl.focusTag}
                   </span>
-                  <span className="xsmall muted">~{tpl.estimatedMinutes} min</span>
-                  <span className="xsmall muted">· {tpl.exercises.length} moves</span>
+                  {syncStats && (
+                    <span className="pill pill-partner" style={{ fontSize: 10, padding: '2px 7px' }}>
+                      {syncStats.split === 0
+                        ? '100% Together'
+                        : `${syncStats.shared} Together · ${syncStats.split} Split`}
+                    </span>
+                  )}
+                  <span className="xsmall muted">~{tpl.estimatedMinutes}m</span>
                 </div>
               </div>
               <ChevronRight size={18} color="var(--text-subtle)" />
@@ -324,13 +379,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           );
         })}
 
-        {!partnerMode && (
+        {/* Bonus Quick Express Together */}
+        {partnerSpecials.length > 0 && (
           <>
             <div className="section-header" style={{ marginTop: 8 }}>
               <div>
-                <h3 className="section-title">Partner Specials</h3>
+                <h3 className="section-title">Express Bonus</h3>
                 <p className="xsmall muted" style={{ margin: '2px 0 0' }}>
-                  Shared Chalk workouts built for Leighton + Kini side-by-side
+                  Short on time? 100% identical quick-pin Chalk stations
                 </p>
               </div>
             </div>
@@ -369,9 +425,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <div>
-                <span className="pill pill-accent" style={{ marginBottom: 6 }}>
+                <span className={`pill ${partnerMode ? 'pill-partner' : 'pill-accent'}`} style={{ marginBottom: 6 }}>
                   {previewTemplate.owner === 'partner'
-                    ? 'Partner Special'
+                    ? 'Express Partner Workout'
                     : `Day ${previewTemplate.dayNumber} · ${previewTemplate.focusTag}`}
                 </span>
                 <h3 className="section-title" style={{ fontSize: 20 }}>
@@ -387,9 +443,82 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="xsmall muted" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Warm-Up ({previewTemplate.warmup.length} quick steps) + Workout Plan
+                Warm-Up ({previewTemplate.warmup.length} steps) + Station Breakdown
               </div>
-              {previewTemplate.exercises.map((item, idx) => {
+
+              {previewRows.map((row, idx) => {
+                // Paired Partner Mode view
+                if (partnerMode && previewTemplate.owner !== 'partner') {
+                  const lEx = row.l ? EXERCISES[row.l.exerciseId] : undefined;
+                  const kEx = row.k ? EXERCISES[row.k.exerciseId] : undefined;
+                  const isShared = lEx && kEx && lEx.id === kEx.id;
+                  const isSolo = !lEx || !kEx;
+
+                  if (isShared && lEx && row.l && row.k) {
+                    return (
+                      <div key={row.slot} className="card-subtle" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                            <span className="pill pill-partner" style={{ fontSize: 10, padding: '1px 6px' }}>
+                              Together
+                            </span>
+                            <span style={{ fontWeight: 700, fontSize: 13 }}>
+                              {idx + 1}. {lEx.name}
+                            </span>
+                          </div>
+                          <div className="xsmall muted">{lEx.chalkZone}</div>
+                        </div>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--lime)' }}>
+                            L: {row.l.sets}×{row.l.repsLabel}
+                          </div>
+                          <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--coral)' }}>
+                            K: {row.k.sets}×{row.k.repsLabel}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={row.slot}
+                      className="card-subtle"
+                      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span className="pill" style={{ fontSize: 10, padding: '1px 7px' }}>
+                          <GitFork size={10} /> {isSolo ? (kEx ? 'Kini Only' : 'Leighton Only') : 'Split Station'}
+                        </span>
+                        <span className="xsmall muted">Station #{idx + 1}</span>
+                      </div>
+                      {lEx && row.l && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <span className="xsmall" style={{ fontWeight: 700 }}>
+                            <span style={{ color: 'var(--lime)' }}>Leighton:</span> {lEx.name}
+                          </span>
+                          <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
+                            {row.l.sets}×{row.l.repsLabel}
+                          </span>
+                        </div>
+                      )}
+                      {kEx && row.k && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <span className="xsmall" style={{ fontWeight: 700 }}>
+                            <span style={{ color: 'var(--coral)' }}>Kini:</span> {kEx.name}
+                          </span>
+                          <span className="xsmall muted tabular" style={{ flexShrink: 0 }}>
+                            {row.k.sets}×{row.k.repsLabel}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                // Single-profile preview view
+                const item = 'single' in row && row.single ? row.single : row.l || row.k;
+                if (!item) return null;
                 const ex = EXERCISES[item.exerciseId];
                 if (!ex) return null;
                 return (
@@ -432,20 +561,23 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               >
                 <Dumbbell size={16} />
                 {partnerMode || previewTemplate.owner === 'partner'
-                  ? 'Start Together (Leighton + Kini)'
+                  ? `Start Day ${previewTemplate.dayNumber <= 5 ? previewTemplate.dayNumber : ''} Together (Leighton + Kini)`
                   : `Start Solo (${profile.name})`}
               </button>
 
-              {previewTemplate.owner !== 'partner' && !partnerMode && (
+              {previewTemplate.owner !== 'partner' && (
                 <button
                   className="btn-secondary"
                   style={{ width: '100%' }}
                   onClick={() => {
-                    onStartWorkout(previewTemplate, true);
+                    onStartWorkout(previewTemplate, !partnerMode);
                     setPreviewTemplate(null);
                   }}
                 >
-                  <Users size={15} /> Start This Workout Together (Partner Mode)
+                  <Users size={15} />{' '}
+                  {partnerMode
+                    ? `Just ${profile.name} Today (Solo Mode)`
+                    : 'Start This Workout Together (Partner Mode)'}
                 </button>
               )}
 
