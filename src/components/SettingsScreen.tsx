@@ -10,7 +10,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { CHALK_EQUIPMENT } from '../data/equipment';
+import { GYM_EQUIPMENT } from '../data/equipment';
 import { EXERCISES } from '../data/exercises';
 import { AppState, ProfileId, ProfileSettings, ThemeMode } from '../types';
 import { exportBackupJson, parseBackupJson } from '../utils/storage';
@@ -72,7 +72,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chalk-club-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `gym-club-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     flashStatus('Backup file downloaded! Keep it safe or share it to another phone.');
@@ -88,7 +88,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onImportState(parsed);
         flashStatus('Backup restored successfully!');
       } else {
-        flashStatus('Could not read that backup file—please pick a valid Chalk Club backup.');
+        flashStatus('Could not read that backup file—please pick a valid Gym Club backup.');
       }
     };
     reader.readAsText(file);
@@ -98,7 +98,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <div className="section-kicker">Chalk Club Settings</div>
+        <div className="section-kicker">Gym Club Settings</div>
         <h1 className="section-title" style={{ fontSize: 24, marginTop: 2 }}>
           Profiles & Gym Setup
         </h1>
@@ -123,7 +123,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             style={{ minHeight: 42, fontSize: 13 }}
             onClick={() => onSetTheme('dark')}
           >
-            <Moon size={15} /> Chalk Dark
+            <Moon size={15} /> Dark Mode
           </button>
           <button
             type="button"
@@ -246,18 +246,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </div>
 
-      {/* Chalk Gyms Williamsburg Equipment Manager */}
+      {/* Gym Equipment Manager */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <Dumbbell size={16} color="var(--accent)" />
-          <span style={{ fontWeight: 700, fontSize: 15 }}>Chalk Williamsburg Equipment</span>
+          <span style={{ fontWeight: 700, fontSize: 15 }}>Gym Equipment</span>
         </div>
         <p className="xsmall muted" style={{ margin: 0 }}>
-          Uncheck any machine if it’s out of order or you want to avoid it—the coach will automatically swap in another Chalk alternative!
+          Uncheck any machine if it’s unavailable or you want to avoid it—the coach will automatically swap in another alternative!
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {CHALK_EQUIPMENT.map((eq) => {
+          {GYM_EQUIPMENT.map((eq) => {
             const enabled = !state.disabledEquipmentIds.includes(eq.id);
             return (
               <button
@@ -310,7 +310,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               style={{ width: '100%' }}
               onClick={() => {
                 onClearSampleData();
-                flashStatus('Sample data cleared—ready for your real Chalk workouts!');
+                flashStatus('Sample data cleared—ready for your real workouts!');
               }}
             >
               <RotateCcw size={15} /> Clear Sample Data & Start Fresh

@@ -194,7 +194,7 @@ export function generateSampleHistory(): CompletedWorkout[] {
       durationMinutes: 54,
       wasPartnerMode: true,
       partnerName: 'Kini',
-      sessionNote: 'Awesome Saturday morning Chalk session together!',
+      sessionNote: 'Awesome Saturday morning gym session together!',
       isSample: true,
       exercises: [
         {
@@ -377,7 +377,7 @@ export function generateSampleHistory(): CompletedWorkout[] {
       durationMinutes: 54,
       wasPartnerMode: true,
       partnerName: 'Leighton',
-      sessionNote: 'Awesome Saturday morning Chalk session together!',
+      sessionNote: 'Awesome Saturday morning gym session together!',
       isSample: true,
       exercises: [
         {

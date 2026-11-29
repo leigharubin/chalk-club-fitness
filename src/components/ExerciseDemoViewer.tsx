@@ -293,7 +293,7 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
               style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}
             >
               <MapPin size={12} color="var(--accent)" />
-              <span>{exercise.chalkZone}</span>
+              <span>{exercise.gymZone}</span>
             </div>
           </div>
 
@@ -322,7 +322,7 @@ export const ExerciseDetailSheet: React.FC<ExerciseDetailSheetProps> = ({
 
           <div>
             <div className="xsmall" style={{ fontWeight: 700, marginBottom: 4 }}>
-              Chalk Setup & Form Cues ({exercise.weightUnitNote}):
+              Setup & Form Cues ({exercise.weightUnitNote}):
             </div>
             <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {exercise.setupTips.map((tip, i) => (

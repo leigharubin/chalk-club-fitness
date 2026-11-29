@@ -1,6 +1,6 @@
-import { ChalkEquipment } from '../types';
+import { GymEquipment } from '../types';
 
-export const CHALK_EQUIPMENT: ChalkEquipment[] = [
+export const GYM_EQUIPMENT: GymEquipment[] = [
   {
     id: 'atlantis-benches',
     name: 'Olympic Benches (Flat / Incline / Decline)',
@@ -80,7 +80,7 @@ export const CHALK_EQUIPMENT: ChalkEquipment[] = [
   },
   {
     id: 'treadmill',
-    name: 'Window Treadmills (or Williamsburg Outdoor)',
+    name: 'Treadmills (or Outdoor)',
     zone: 'Cardio Window Row / Outdoor',
     description: '12–14× treadmills along the windows, or McCarren Park / East River outdoor loops.',
     defaultEnabled: true,

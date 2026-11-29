@@ -1,7 +1,7 @@
 import { INITIAL_PROFILES, PROGRAM_START_DATE } from '../data/workouts';
 import { AppState } from '../types';
 
-const STORAGE_KEY = 'chalk_club_williamsburg_v1';
+const STORAGE_KEY = 'gym_club_state_v1';
 const CURRENT_SCHEMA_VERSION = 2;
 
 export function getDefaultAppState(): AppState {
@@ -20,7 +20,15 @@ export function getDefaultAppState(): AppState {
 
 export function loadAppState(): AppState {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    let raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const legacyKey = Object.keys(window.localStorage).find((k) =>
+        k.endsWith('_club_williamsburg_v1')
+      );
+      if (legacyKey) {
+        raw = window.localStorage.getItem(legacyKey);
+      }
+    }
     if (!raw) return getDefaultAppState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const defaults = getDefaultAppState();
@@ -79,7 +87,7 @@ export function saveAppState(state: AppState): void {
 export function exportBackupJson(state: AppState): string {
   return JSON.stringify(
     {
-      app: 'Chalk Club Williamsburg',
+      app: 'Gym Club',
       version: CURRENT_SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       state,

@@ -1,4 +1,4 @@
-name: Deploy Chalk Club to GitHub Pages
+name: Deploy Gym Club to GitHub Pages
 
 on:
   push:

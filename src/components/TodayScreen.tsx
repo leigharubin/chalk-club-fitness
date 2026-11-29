@@ -7,7 +7,6 @@ import {
   Play,
   Sparkles,
   Users,
-  MapPin,
   GitFork,
   PlayCircle,
 } from 'lucide-react';
@@ -155,7 +154,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
         <div>
           <div className="section-kicker" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <MapPin size={11} /> Chalk Gyms · 193 N 9th St
+            <Dumbbell size={11} /> 5-Day Training Program
           </div>
           <h1
             style={{
@@ -170,7 +169,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           </h1>
           <p className="xsmall muted" style={{ margin: 0 }}>
             {partnerMode
-              ? 'Synced 5-Day Chalk Program · Diverge only where goals differ'
+              ? 'Synced 5-Day Program · Diverge only where goals differ'
               : profile.tagline}
           </p>
         </div>
@@ -264,7 +263,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </div>
             <div className="xsmall muted">
               {partnerMode
-                ? 'Synced! Shared Chalk stations + auto split-stations where your goals differ.'
+                ? 'Synced! Shared stations + auto split-stations where your goals differ.'
                 : `Solo ${profile.name} view. Toggle on whenever you’re lifting with ${otherProfile.name}.`}
             </div>
           </div>
@@ -429,7 +428,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               <div>
                 <h3 className="section-title">Express Bonus</h3>
                 <p className="xsmall muted" style={{ margin: '2px 0 0' }}>
-                  Short on time? 100% identical quick-pin Chalk stations
+                  Short on time? 100% identical quick-pin gym stations
                 </p>
               </div>
             </div>
@@ -524,7 +523,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                             </span>
                             <PlayCircle size={13} color="var(--accent)" />
                           </div>
-                          <div className="xsmall muted">{lEx.chalkZone}</div>
+                          <div className="xsmall muted">{lEx.gymZone}</div>
                         </div>
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
                           <div className="xsmall tabular" style={{ fontWeight: 700, color: 'var(--lime)' }}>
@@ -631,7 +630,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         <PlayCircle size={13} color="var(--accent)" />
                       </div>
                       <div className="xsmall muted" style={{ marginTop: 2 }}>
-                        {ex.chalkZone}
+                        {ex.gymZone}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>

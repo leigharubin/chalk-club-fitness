@@ -8,7 +8,7 @@ export const INITIAL_PROFILES: Record<ProfileId, ProfileSettings> = {
     name: 'Leighton',
     tagline: 'Off-Season Strength · Golf Speed & Flexibility',
     goalSummary:
-      'Synced 5-day Chalk program with Kini: heavy off-season strength on flat benches & racks, golf clubhead speed & mobility, weighted functional abs, and lighter cardio.',
+      'Synced 5-day program with Kini: heavy off-season strength on flat benches & racks, golf clubhead speed & mobility, weighted functional abs, and lighter cardio.',
     experienceLabel: 'Experienced Lifter (10+ yrs)',
     idealMinutes: 60,
     soreSpotsNote: 'Prioritize thoracic spine mobility, shoulder health & hip rotation for golf longevity.',
@@ -20,7 +20,7 @@ export const INITIAL_PROFILES: Record<ProfileId, ProfileSettings> = {
     name: 'Kini',
     tagline: 'Lean Strength · Sculpted Core · Steady Runner',
     goalSummary:
-      'Synced 5-day Chalk program with Leighton: lean strength in glutes, legs & upper body, weighted & functional abs, DB/bodyweight circuits, steady cardio, and 1 easy 30–60 min run.',
+      'Synced 5-day program with Leighton: lean strength in glutes, legs & upper body, weighted & functional abs, DB/bodyweight circuits, steady cardio, and 1 easy 30–60 min run.',
     experienceLabel: 'Intermediate · Half Marathon Finisher (9:45/mi)',
     idealMinutes: 55,
     soreSpotsNote: 'Keep runs purely easy & steady (10:15–10:45/mi) and circuits dumbbell/bodyweight focused.',
@@ -42,7 +42,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Strength',
     estimatedMinutes: 60,
     summary:
-      'Day 1 Kickoff! Synced with Kini across Chalk’s Barbell Room, Cable Jungle, and Rocking Ab Crunch—you diverge only for heavy Bench Press & Cable Golf Chops while Kini hits DB Chest & Shoulder Press.',
+      'Day 1 Kickoff! Synced with Kini across the Barbell Room, Cable Jungle, and Rocking Ab Crunch—you diverge only for heavy Bench Press & Cable Golf Chops while Kini hits DB Chest & Shoulder Press.',
     warmup: [
       {
         title: 'Open-Book Thoracic Rotations',
@@ -153,7 +153,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Strength',
     estimatedMinutes: 50,
     summary:
-      'Day 1 Kickoff! Synced with Leighton on 5 shared Chalk stations (T-Bar Row, Incline DB Press, Lat Pulldown, Rocking Ab Crunch & Face Pulls), tailored to your 25 lb DB Press, 60 lb Lat Pulldown & 15–17.5 lb Shoulder Press.',
+      'Day 1 Kickoff! Synced with Leighton on 5 shared stations (T-Bar Row, Incline DB Press, Lat Pulldown, Rocking Ab Crunch & Face Pulls), tailored to your 25 lb DB Press, 60 lb Lat Pulldown & 15–17.5 lb Shoulder Press.',
     warmup: [
       {
         title: 'Open-Book Thoracic Rotations',
@@ -226,7 +226,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Calibrated to 15–17.5 lbs each on Chalk’s half-increment dumbbell rack while Leighton hits Golf Chops.',
+          kini: 'Calibrated to 15–17.5 lbs each on the half-increment dumbbell rack while Leighton hits Golf Chops.',
         },
       },
       {
@@ -416,7 +416,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 90,
         tag: 'Primary',
         coachNote: {
-          kini: 'Chalk’s angled Smith machine makes hip thrust setup super quick while Leighton squats in the Power Cage.',
+          kini: 'An angled Smith machine makes hip thrust setup super quick while Leighton squats in the Power Cage.',
         },
       },
       {
@@ -440,7 +440,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Shared station! Calibrated right to 15–17.5 lbs on Chalk’s dumbbell rack—slight forward lean loads your glute.',
+          kini: 'Shared station! Calibrated right to 15–17.5 lbs on the dumbbell rack—slight forward lean loads your glute.',
         },
       },
       {
@@ -529,7 +529,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 60,
         tag: 'Golf Power',
         coachNote: {
-          leighton: 'Max speed intent on Chalk’s studio med balls—fire your hips first for pure clubhead speed!',
+          leighton: 'Max speed intent on the studio med balls—fire your hips first for pure clubhead speed!',
         },
       },
       {
@@ -735,7 +735,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 150,
         tag: 'Primary',
         coachNote: {
-          leighton: 'Heavy pulls in Chalk’s signed Deadlifts zone while Kini hits 45° Leg Press (or Goblet Squats beside you!).',
+          leighton: 'Heavy pulls in the Deadlifts zone while Kini hits 45° Leg Press (or Goblet Squats beside you!).',
         },
       },
       {
@@ -844,7 +844,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 75,
         tag: 'Primary',
         coachNote: {
-          kini: 'Place feet slightly higher on Chalk’s 45° Leg Press sled for extra glutes (or tap Swap to DB Goblet Squat right beside Leighton!).',
+          kini: 'Place feet slightly higher on the 45° Leg Press sled for extra glutes (or tap Swap to DB Goblet Squat right beside Leighton!).',
         },
       },
       {
@@ -937,7 +937,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cardio & Run',
     estimatedMinutes: 40,
     summary:
-      'Synced weekly run day! Start together on Chalk’s window treadmills or outdoors (McCarren Park / East River)—you cruise an easy 25–35 min while Kini can extend to 30–60 min.',
+      'Synced weekly run day! Start together on the treadmills or outdoors (McCarren Park / East River)—you cruise an easy 25–35 min while Kini can extend to 30–60 min.',
     warmup: [
       {
         title: 'Brisk 3-Min Walk + Leg Swings',
@@ -972,7 +972,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 45,
         tag: 'Functional Core',
         coachNote: {
-          leighton: 'Optional quick 5-min post-run core stability together if you ran inside Chalk.',
+          leighton: 'Optional quick 5-min post-run core stability together if you ran inside the gym.',
         },
       },
     ],
@@ -1003,7 +1003,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
     focusTag: 'Cardio & Run',
     estimatedMinutes: 50,
     summary:
-      'Synced weekly run day with Leighton! Start together on Chalk’s window treadmills or outdoors (McCarren Park / East River)—cruise comfortably for 30–60 min at ~10:15–10:45/mi tailored to your 9:45 half marathon.',
+      'Synced weekly run day with Leighton! Start together on the treadmills or outdoors (McCarren Park / East River)—cruise comfortably for 30–60 min at ~10:15–10:45/mi tailored to your 9:45 half marathon.',
     warmup: [
       {
         title: '3-Min Easy Walk + Ankle Mobility',
@@ -1038,7 +1038,7 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
         restSeconds: 45,
         tag: 'Functional Core',
         coachNote: {
-          kini: 'Optional quick 5-min post-run core stability together if you ran inside Chalk.',
+          kini: 'Optional quick 5-min post-run core stability together if you ran inside the gym.',
         },
       },
     ],

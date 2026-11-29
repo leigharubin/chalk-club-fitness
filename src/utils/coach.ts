@@ -505,7 +505,7 @@ export function createActiveSession(
     cooldownDone: template.cooldown.map(() => false),
     exercises,
     sessionNote: '',
-    runLocation: template.focusTag === 'Cardio & Run' ? 'Chalk Treadmill' : undefined,
+    runLocation: template.focusTag === 'Cardio & Run' ? 'Gym Treadmill' : undefined,
   };
 }
 

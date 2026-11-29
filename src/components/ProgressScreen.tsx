@@ -135,7 +135,7 @@ export const ProgressScreen: React.FC<ProgressScreenProps> = ({
         <div className="hero-card" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <Sparkles size={26} color="var(--accent)" />
           <h3 className="section-title" style={{ fontSize: 18 }}>
-            Ready for Day 1 at Chalk!
+            Ready for Day 1!
           </h3>
           <p className="small muted" style={{ margin: 0, maxWidth: 320 }}>
             Once {profile.name} finishes a workout, your weekly streak, strength charts, and Personal Records will light up right here.

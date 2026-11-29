@@ -13,7 +13,7 @@ export type LoggingType =
   | 'cardio_run'
   | 'cardio_steady';
 
-export interface ChalkEquipment {
+export interface GymEquipment {
   id: string;
   name: string;
   zone: string;
@@ -25,7 +25,7 @@ export interface Exercise {
   id: string;
   name: string;
   equipmentId: string;
-  chalkZone: string;
+  gymZone: string;
   muscleGroup: string;
   category: ExerciseCategory;
   loggingType: LoggingType;
@@ -124,7 +124,7 @@ export interface ActiveSession {
   cooldownDone: boolean[];
   exercises: ActiveExerciseState[];
   sessionNote: string;
-  runLocation?: 'Chalk Treadmill' | 'McCarren Park / Outdoor' | 'East River Waterfront';
+  runLocation?: 'Gym Treadmill' | 'McCarren Park / Outdoor' | 'East River Waterfront';
 }
 
 export interface CompletedExerciseLog {

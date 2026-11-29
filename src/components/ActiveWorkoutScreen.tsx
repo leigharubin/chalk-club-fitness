@@ -56,7 +56,7 @@ const RATING_OPTIONS: { value: DifficultyRating; label: string }[] = [
 ];
 
 const RUN_LOCATIONS: Array<NonNullable<ActiveSession['runLocation']>> = [
-  'Chalk Treadmill',
+  'Gym Treadmill',
   'McCarren Park / Outdoor',
   'East River Waterfront',
 ];
@@ -142,7 +142,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
           No Workout Running Yet
         </h2>
         <p className="small muted" style={{ maxWidth: 300, margin: 0 }}>
-          Head to <strong>Today</strong> to launch Day 1 at Chalk Gyms Williamsburg—together or solo!
+          Head to <strong>Today</strong> to launch Day 1—together or solo!
         </p>
         <button className="btn-primary" style={{ maxWidth: 240, marginTop: 6 }} onClick={onGoToToday}>
           Pick Today’s Workout
@@ -643,7 +643,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                   style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}
                 >
                   <MapPin size={12} color="var(--accent)" />
-                  <span>{exDef.chalkZone}</span>
+                  <span>{exDef.gymZone}</span>
                 </div>
               </div>
 
@@ -762,7 +762,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
 
                   <div>
                     <div className="xsmall" style={{ fontWeight: 700, marginBottom: 4 }}>
-                      Chalk Setup & Form Cues ({exDef.weightUnitNote}):
+                      Setup & Form Cues ({exDef.weightUnitNote}):
                     </div>
                     <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {exDef.setupTips.map((tip, i) => (
@@ -1121,7 +1121,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         <textarea
           className="text-area"
           rows={2}
-          placeholder="How did energy, form, or Chalk’s vibe feel today?"
+          placeholder="How did energy, form, or today’s session feel?"
           value={session.sessionNote}
           onChange={(e) => onUpdateSession({ ...session, sessionNote: e.target.value })}
         />
@@ -1173,13 +1173,13 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
           <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div>
               <span className="pill pill-accent" style={{ marginBottom: 6 }}>
-                Chalk Machine Swapper
+                Machine Swapper
               </span>
               <h3 className="section-title" style={{ fontSize: 19 }}>
                 Machine Taken? Swap It Instantly
               </h3>
               <p className="xsmall muted" style={{ margin: '4px 0 0' }}>
-                Same muscles targeted on other available Chalk Williamsburg equipment—with weights auto-calibrated for{' '}
+                Same muscles targeted on other available equipment—with weights auto-calibrated for{' '}
                 {session.isPartnerMode && !swapTargetExState.isDiverged && !swapTargetExState.onlyProfile
                   ? 'both Leighton & Kini'
                   : profiles[swapTarget.profileId].name}.
@@ -1219,7 +1219,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 14 }}>{alt.name}</div>
                       <div className="xsmall muted" style={{ marginTop: 2 }}>
-                        {alt.chalkZone}
+                        {alt.gymZone}
                       </div>
                       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                         {alt.loggingType !== 'bodyweight_reps' && (

@@ -291,9 +291,9 @@ export function App() {
         <div className="brand-block">
           <div className="brand-title">
             <span className="brand-dot" />
-            CHALK CLUB
+            GYM CLUB
           </div>
-          <div className="brand-sub">Williamsburg</div>
+          <div className="brand-sub">Leighton & Kini</div>
         </div>
 
         <div className="header-right">
@@ -318,7 +318,7 @@ export function App() {
             type="button"
             className="icon-btn"
             onClick={handleToggleTheme}
-            aria-label={state.theme === 'dark' ? 'Switch to Bright Studio Light Mode' : 'Switch to Chalk Dark Mode'}
+            aria-label={state.theme === 'dark' ? 'Switch to Bright Studio Light Mode' : 'Switch to Dark Mode'}
             title={state.theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {state.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -435,7 +435,7 @@ export function App() {
             </div>
 
             <p className="xsmall muted" style={{ margin: '2px 0 4px', maxWidth: 320 }}>
-              Your smart coach has updated your next Chalk rotation and dialed in next session’s weights based on your feedback.
+              Your smart coach has updated your next rotation and dialed in next session’s weights based on your feedback.
             </p>
 
             <button className="btn-primary" onClick={() => setFinishSummary(null)}>
