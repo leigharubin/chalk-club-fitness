@@ -36,9 +36,10 @@ import {
   ProfileSettings,
 } from '../types';
 import {
+  adaptRemainingSets,
   buildPrefilledSets,
   getAllExercises,
-  getRecommendationForExercise,
+  getLiveRecommendation,
 } from '../utils/coach';
 import { preloadExerciseGifs } from '../utils/gifPreloader';
 import {
@@ -369,15 +370,32 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     const targetSet = exState.setsByProfile[profileId].find((s) => s.id === setId);
     const becomingComplete = targetSet ? !targetSet.completed : false;
 
-    updateExercise(exState.instanceId, (ex) => ({
-      ...ex,
-      setsByProfile: {
-        ...ex.setsByProfile,
-        [profileId]: ex.setsByProfile[profileId].map((s) =>
-          s.id === setId ? { ...s, completed: !s.completed } : s
-        ),
-      },
-    }));
+    updateExercise(exState.instanceId, (ex) => {
+      const prevSets = ex.setsByProfile[profileId] || [];
+      const toggled = prevSets.map((s) =>
+        s.id === setId ? { ...s, completed: !s.completed } : s
+      );
+      // When a set is logged off-plan, re-target untouched remaining sets. Only on check (not
+      // uncheck) so an accidental uncheck never rewrites values the user typed/cascaded.
+      const nextSets =
+        exDef && becomingComplete
+          ? adaptRemainingSets(
+              exDef,
+              profiles[profileId],
+              getTargetRepsForProfile(ex, profileId),
+              history,
+              prevSets,
+              toggled
+            )
+          : toggled;
+      return {
+        ...ex,
+        setsByProfile: {
+          ...ex.setsByProfile,
+          [profileId]: nextSets,
+        },
+      };
+    });
 
     if (becomingComplete && exState.restSeconds > 0 && exDef) {
       onStartRestTimer(exState.restSeconds, exDef.name);
@@ -717,11 +735,14 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
             <span className="set-delete-placeholder" aria-hidden="true" />
           );
 
-        const rec = getRecommendationForExercise(
+        // Live guidance: re-bases remaining-set targets on what's been logged this session
+        const rec = getLiveRecommendation(
           exDef,
           viewingProfile,
           viewingTargetReps,
-          history
+          history,
+          viewingSets,
+          viewingRating
         );
         const coachExpanded = expandedCoachIds[exState.instanceId] ?? false;
 
@@ -1025,8 +1046,14 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               )}
 
               <div className="xsmall muted">
-                {exState.coachNote?.[viewingProfileId] || rec.coachTip}
+                {rec.adjusted ? rec.coachTip : exState.coachNote?.[viewingProfileId] || rec.coachTip}
               </div>
+
+              {!rec.adjusted && rec.nextTimeSummary && (
+                <div className="xsmall muted" style={{ fontWeight: 600 }}>
+                  {rec.nextTimeSummary}
+                </div>
+              )}
 
               {coachExpanded && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
