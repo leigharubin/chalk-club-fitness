@@ -680,7 +680,7 @@ input[type='number'] {
 
 .set-grid-header {
   display: grid;
-  grid-template-columns: 34px 1fr 1fr 44px;
+  grid-template-columns: 30px 1fr 1fr 44px 24px;
   gap: 8px;
   padding: 0 4px;
   font-size: 10px;
@@ -692,7 +692,7 @@ input[type='number'] {
 
 .set-row {
   display: grid;
-  grid-template-columns: 34px 1fr 1fr 44px;
+  grid-template-columns: 30px 1fr 1fr 44px 24px;
   gap: 8px;
   align-items: center;
   padding: 6px 4px;
@@ -733,6 +733,63 @@ input[type='number'] {
 
 .set-input:focus {
   border-color: var(--accent);
+}
+
+.set-input::placeholder {
+  color: var(--text-subtle);
+  opacity: 1;
+}
+
+/* Small, muted delete control at the far edge of a set row (undo bar guards mistakes) */
+.set-delete-btn {
+  width: 24px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-subtle);
+  background: transparent;
+  border: none;
+  padding: 0;
+  opacity: 0.7;
+  transition: color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.set-delete-btn:hover,
+.set-delete-btn:focus-visible {
+  color: var(--danger);
+  background: var(--danger-soft);
+  opacity: 1;
+}
+
+.set-delete-placeholder {
+  width: 24px;
+  height: 28px;
+}
+
+.set-undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.set-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+  flex-shrink: 0;
 }
 
 .check-btn {

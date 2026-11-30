@@ -1,4 +1,4 @@
-import { ProfileId, ProfileSettings, WorkoutTemplate } from '../types';
+import { PrescribedExercise, ProfileId, ProfileSettings, WorkoutTemplate } from '../types';
 
 export const PROGRAM_START_DATE = '2026-11-29';
 
@@ -1150,26 +1150,160 @@ export const WORKOUT_TEMPLATES: WorkoutTemplate[] = [
   },
 ];
 
-export function getTemplatesForProfile(profileId: ProfileId): WorkoutTemplate[] {
-  return WORKOUT_TEMPLATES.filter((t) => t.owner === profileId).sort(
-    (a, b) => a.dayNumber - b.dayNumber
+// =========================================================================
+// WEEKDAY QUICK-SESSION CAP
+// Mon–Fri sessions are capped at WEEKDAY_MAX_WORKING_SETS total working sets
+// (warm-up / cooldown steps are separate and never counted) so they fit
+// before work. Weekend sessions use the full template.
+// =========================================================================
+
+export const WEEKDAY_MAX_WORKING_SETS = 16;
+
+/** True when the local calendar date is Monday–Friday. */
+export function isWeekdayDate(date: Date = new Date()): boolean {
+  const day = date.getDay(); // 0=Sun .. 6=Sat (local time)
+  return day >= 1 && day <= 5;
+}
+
+export function countWorkingSets(template: Pick<WorkoutTemplate, 'exercises'>): number {
+  return template.exercises.reduce((sum, e) => sum + Math.max(0, e.sets), 0);
+}
+
+// Higher = more important to keep. Main compound work survives longest.
+function tagPriority(tag: PrescribedExercise['tag']): number {
+  switch (tag) {
+    case 'Primary':
+      return 5;
+    case 'Golf Power':
+    case 'Circuit':
+      return 4;
+    case 'Functional Core':
+    case 'Weighted Abs':
+      return 3;
+    case 'Accessory':
+      return 2;
+    case 'Steady Cardio':
+      return 1;
+    default:
+      return 2;
+  }
+}
+
+/**
+ * Trims a template's prescribed sets so the total working sets is <= maxSets.
+ * Order of trimming (stops as soon as the total fits):
+ *   1. non-primary lifts above 3 sets -> 3
+ *   2. non-primary lifts -> 2 sets (lowest priority / latest in the workout first)
+ *   3. primary compound lifts above 3 sets -> 3
+ *   4. non-primary lifts -> 1 set (lowest priority first)
+ *   5. primary compound lifts -> 2 sets (latest first)
+ *   6. drop whole lowest-priority non-primary exercises (latest first)
+ * Exercise order, sync slots and everything else are preserved.
+ */
+export function capTemplateSets(
+  template: WorkoutTemplate,
+  maxSets: number = WEEKDAY_MAX_WORKING_SETS
+): WorkoutTemplate {
+  const original = countWorkingSets(template);
+  if (original <= maxSets) return template;
+
+  const items = template.exercises.map((ex, index) => ({
+    ex,
+    index,
+    sets: ex.sets,
+    priority: tagPriority(ex.tag),
+    isPrimary: ex.tag === 'Primary',
+    dropped: false,
+  }));
+  let total = original;
+
+  // Lowest priority first; within the same priority, latest in the workout first.
+  const byTrimOrder = (list: typeof items) =>
+    list.slice().sort((a, b) => a.priority - b.priority || b.index - a.index);
+
+  const reduceTo = (filter: (i: (typeof items)[number]) => boolean, floor: number) => {
+    // One set at a time, round-robin in trim order, so cuts are spread out.
+    let changed = true;
+    while (total > maxSets && changed) {
+      changed = false;
+      for (const item of byTrimOrder(items.filter((i) => !i.dropped && filter(i)))) {
+        if (total <= maxSets) break;
+        if (item.sets > floor) {
+          item.sets -= 1;
+          total -= 1;
+          changed = true;
+        }
+      }
+    }
+  };
+
+  reduceTo((i) => !i.isPrimary, 3);
+  reduceTo((i) => !i.isPrimary, 2);
+  reduceTo((i) => i.isPrimary, 3);
+  reduceTo((i) => !i.isPrimary, 1);
+  reduceTo((i) => i.isPrimary, 2);
+  for (const item of byTrimOrder(items.filter((i) => !i.isPrimary))) {
+    if (total <= maxSets) break;
+    if (items.filter((i) => !i.dropped).length <= 1) break;
+    item.dropped = true;
+    total -= item.sets;
+  }
+
+  const exercises: PrescribedExercise[] = items
+    .filter((i) => !i.dropped)
+    .map((i) => (i.sets === i.ex.sets ? i.ex : { ...i.ex, sets: i.sets }));
+
+  return {
+    ...template,
+    exercises,
+    estimatedMinutes: Math.max(
+      20,
+      Math.round((template.estimatedMinutes * (total / original)) / 5) * 5
+    ),
+    summary: `Weekday quick session: trimmed to ${total} working sets (from ${original}) so you're in and out before work. ${template.summary}`,
+  };
+}
+
+/**
+ * Returns the template as it should be trained on `date`: capped to
+ * WEEKDAY_MAX_WORKING_SETS on Mon–Fri, unchanged on Sat/Sun.
+ */
+export function applyWeekdaySetCap(template: WorkoutTemplate, date: Date = new Date()): WorkoutTemplate {
+  return isWeekdayDate(date) ? capTemplateSets(template) : template;
+}
+
+// All accessors below return the plan for `date` (default: today, local time),
+// so Today previews and newly started sessions are weekday-capped automatically.
+// Use WORKOUT_TEMPLATES directly for the raw, uncapped program.
+
+export function getTemplatesForProfile(profileId: ProfileId, date: Date = new Date()): WorkoutTemplate[] {
+  return WORKOUT_TEMPLATES.filter((t) => t.owner === profileId)
+    .sort((a, b) => a.dayNumber - b.dayNumber)
+    .map((t) => applyWeekdaySetCap(t, date));
+}
+
+export function getPartnerTemplates(date: Date = new Date()): WorkoutTemplate[] {
+  return WORKOUT_TEMPLATES.filter((t) => t.owner === 'partner').map((t) =>
+    applyWeekdaySetCap(t, date)
   );
 }
 
-export function getPartnerTemplates(): WorkoutTemplate[] {
-  return WORKOUT_TEMPLATES.filter((t) => t.owner === 'partner');
+export function getTemplateById(id: string, date: Date = new Date()): WorkoutTemplate | undefined {
+  const t = WORKOUT_TEMPLATES.find((tpl) => tpl.id === id);
+  return t ? applyWeekdaySetCap(t, date) : undefined;
 }
 
-export function getTemplateById(id: string): WorkoutTemplate | undefined {
-  return WORKOUT_TEMPLATES.find((t) => t.id === id);
-}
-
-export function getPairedTemplatesForDay(dayNumber: number): {
+export function getPairedTemplatesForDay(
+  dayNumber: number,
+  date: Date = new Date()
+): {
   leighton?: WorkoutTemplate;
   kini?: WorkoutTemplate;
 } {
+  const l = WORKOUT_TEMPLATES.find((t) => t.owner === 'leighton' && t.dayNumber === dayNumber);
+  const k = WORKOUT_TEMPLATES.find((t) => t.owner === 'kini' && t.dayNumber === dayNumber);
   return {
-    leighton: WORKOUT_TEMPLATES.find((t) => t.owner === 'leighton' && t.dayNumber === dayNumber),
-    kini: WORKOUT_TEMPLATES.find((t) => t.owner === 'kini' && t.dayNumber === dayNumber),
+    leighton: l ? applyWeekdaySetCap(l, date) : undefined,
+    kini: k ? applyWeekdaySetCap(k, date) : undefined,
   };
 }

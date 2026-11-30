@@ -16,8 +16,10 @@ import {
   ThumbsUp,
   Trash2,
   Trophy,
+  Undo2,
   Users,
   Wind,
+  X,
 } from 'lucide-react';
 import { getPairedTemplatesForDay, getTemplateById } from '../data/workouts';
 import { ExerciseDemoViewer } from './ExerciseDemoViewer';
@@ -29,15 +31,90 @@ import {
   DifficultyRating,
   Exercise,
   ExercisePreference,
+  LoggedSet,
   ProfileId,
   ProfileSettings,
 } from '../types';
 import {
+  adaptRemainingSets,
   buildPrefilledSets,
   getAllExercises,
-  getRecommendationForExercise,
+  getLiveRecommendation,
 } from '../utils/coach';
 import { preloadExerciseGifs } from '../utils/gifPreloader';
+import {
+  applySetFieldChange,
+  formatNumericDisplay,
+  removeSet,
+  restoreSet,
+  sanitizeNumericInput,
+  SetEditableField,
+} from '../utils/setEditing';
+
+const UNDO_DELETE_MS = 6000;
+
+interface NumericSetInputProps {
+  value: number | undefined;
+  allowDecimal?: boolean;
+  onValueChange: (value: number) => void;
+  ariaLabel?: string;
+  className?: string;
+}
+
+/**
+ * Numeric set field that never leaves a stale leading 0 in front of what you type:
+ * a 0 value renders as an empty field with a "0" placeholder, the current value is
+ * selected on focus (so typing replaces it), and redundant leading zeros are stripped.
+ * Keeps a local draft while focused so intermediate input like "2." works for decimals.
+ */
+const NumericSetInput: React.FC<NumericSetInputProps> = ({
+  value,
+  allowDecimal = false,
+  onValueChange,
+  ariaLabel,
+  className = 'set-input',
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const display = draft ?? formatNumericDisplay(value);
+
+  return (
+    <input
+      type="text"
+      inputMode={allowDecimal ? 'decimal' : 'numeric'}
+      pattern={allowDecimal ? '[0-9]*[.,]?[0-9]*' : '[0-9]*'}
+      autoComplete="off"
+      enterKeyHint="done"
+      placeholder="0"
+      className={className}
+      value={display}
+      aria-label={ariaLabel}
+      onFocus={(e) => {
+        setDraft(formatNumericDisplay(value));
+        const el = e.currentTarget;
+        // Select after the focus/mouseup settles so mobile Safari keeps the selection
+        window.requestAnimationFrame(() => {
+          if (document.activeElement === el) {
+            el.setSelectionRange(0, el.value.length);
+          }
+        });
+      }}
+      onChange={(e) => {
+        const { text, value: next } = sanitizeNumericInput(e.target.value, allowDecimal);
+        setDraft(text);
+        if (next !== value) onValueChange(next);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+};
+
+interface PendingSetUndo {
+  sessionId: string;
+  instanceId: string;
+  profileId: ProfileId;
+  set: LoggedSet;
+  index: number;
+}
 
 interface ActiveWorkoutScreenProps {
   session: ActiveSession | null;
@@ -109,6 +186,14 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
   const [cardProfileMap, setCardProfileMap] = useState<Record<string, ProfileId>>({});
   const [swapTarget, setSwapTarget] = useState<{ instanceId: string; profileId: ProfileId } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [pendingUndo, setPendingUndo] = useState<PendingSetUndo | null>(null);
+
+  // Auto-dismiss the "Set removed · Undo" bar
+  useEffect(() => {
+    if (!pendingUndo) return;
+    const id = window.setTimeout(() => setPendingUndo(null), UNDO_DELETE_MS);
+    return () => window.clearTimeout(id);
+  }, [pendingUndo]);
 
   useEffect(() => {
     if (!session) return;
@@ -227,18 +312,52 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     instanceId: string,
     profileId: ProfileId,
     setId: string,
-    field: 'weight' | 'reps' | 'distanceMiles' | 'paceNote',
+    field: SetEditableField,
     value: number | string
   ) => {
+    // Weight / reps edits also flow into this person's later, not-yet-completed sets
     updateExercise(instanceId, (ex) => ({
       ...ex,
       setsByProfile: {
         ...ex.setsByProfile,
-        [profileId]: ex.setsByProfile[profileId].map((s) =>
-          s.id === setId ? { ...s, [field]: value } : s
-        ),
+        [profileId]: applySetFieldChange(ex.setsByProfile[profileId] || [], setId, field, value),
       },
     }));
+  };
+
+  const handleDeleteSet = (exState: ActiveExerciseState, profileId: ProfileId, setId: string) => {
+    const result = removeSet(exState.setsByProfile[profileId] || [], setId);
+    if (!result) return; // never remove the last remaining set
+    updateExercise(exState.instanceId, (ex) => ({
+      ...ex,
+      setsByProfile: {
+        ...ex.setsByProfile,
+        [profileId]: result.sets,
+      },
+    }));
+    setPendingUndo({
+      sessionId: session.id,
+      instanceId: exState.instanceId,
+      profileId,
+      set: result.removed,
+      index: result.index,
+    });
+  };
+
+  const handleUndoDeleteSet = () => {
+    if (!pendingUndo || pendingUndo.sessionId !== session.id) {
+      setPendingUndo(null);
+      return;
+    }
+    const { instanceId, profileId, set, index } = pendingUndo;
+    updateExercise(instanceId, (ex) => ({
+      ...ex,
+      setsByProfile: {
+        ...ex.setsByProfile,
+        [profileId]: restoreSet(ex.setsByProfile[profileId] || [], set, index),
+      },
+    }));
+    setPendingUndo(null);
   };
 
   const handleToggleSetComplete = (
@@ -251,15 +370,32 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     const targetSet = exState.setsByProfile[profileId].find((s) => s.id === setId);
     const becomingComplete = targetSet ? !targetSet.completed : false;
 
-    updateExercise(exState.instanceId, (ex) => ({
-      ...ex,
-      setsByProfile: {
-        ...ex.setsByProfile,
-        [profileId]: ex.setsByProfile[profileId].map((s) =>
-          s.id === setId ? { ...s, completed: !s.completed } : s
-        ),
-      },
-    }));
+    updateExercise(exState.instanceId, (ex) => {
+      const prevSets = ex.setsByProfile[profileId] || [];
+      const toggled = prevSets.map((s) =>
+        s.id === setId ? { ...s, completed: !s.completed } : s
+      );
+      // When a set is logged off-plan, re-target untouched remaining sets. Only on check (not
+      // uncheck) so an accidental uncheck never rewrites values the user typed/cascaded.
+      const nextSets =
+        exDef && becomingComplete
+          ? adaptRemainingSets(
+              exDef,
+              profiles[profileId],
+              getTargetRepsForProfile(ex, profileId),
+              history,
+              prevSets,
+              toggled
+            )
+          : toggled;
+      return {
+        ...ex,
+        setsByProfile: {
+          ...ex.setsByProfile,
+          [profileId]: nextSets,
+        },
+      };
+    });
 
     if (becomingComplete && exState.restSeconds > 0 && exDef) {
       onStartRestTimer(exState.restSeconds, exDef.name);
@@ -403,6 +539,8 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
     }
 
     setSwapTarget(null);
+    // A swap rebuilds this card's sets, so an older "undo delete" no longer applies
+    setPendingUndo((prev) => (prev?.instanceId === instanceId ? null : prev));
   };
 
   const swapTargetExState = swapTarget
@@ -574,12 +712,37 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
         const viewingRepsLabel = getRepsLabelForProfile(exState, viewingProfileId);
         const viewingTargetReps = getTargetRepsForProfile(exState, viewingProfileId);
         const viewingTag = exState.tagByProfile?.[viewingProfileId] || exState.tag;
+        const canDeleteSets = viewingSets.length > 1;
+        const cardUndo =
+          pendingUndo &&
+          pendingUndo.sessionId === session.id &&
+          pendingUndo.instanceId === exState.instanceId
+            ? pendingUndo
+            : null;
 
-        const rec = getRecommendationForExercise(
+        const renderDeleteSetButton = (setId: string, setNumber: number) =>
+          canDeleteSets ? (
+            <button
+              type="button"
+              className="set-delete-btn"
+              onClick={() => handleDeleteSet(exState, viewingProfileId, setId)}
+              aria-label={`Delete set ${setNumber}`}
+              title={`Delete set ${setNumber}`}
+            >
+              <X size={13} strokeWidth={2.5} />
+            </button>
+          ) : (
+            <span className="set-delete-placeholder" aria-hidden="true" />
+          );
+
+        // Live guidance: re-bases remaining-set targets on what's been logged this session
+        const rec = getLiveRecommendation(
           exDef,
           viewingProfile,
           viewingTargetReps,
-          history
+          history,
+          viewingSets,
+          viewingRating
         );
         const coachExpanded = expandedCoachIds[exState.instanceId] ?? false;
 
@@ -883,8 +1046,14 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               )}
 
               <div className="xsmall muted">
-                {exState.coachNote?.[viewingProfileId] || rec.coachTip}
+                {rec.adjusted ? rec.coachTip : exState.coachNote?.[viewingProfileId] || rec.coachTip}
               </div>
+
+              {!rec.adjusted && rec.nextTimeSummary && (
+                <div className="xsmall muted" style={{ fontWeight: 600 }}>
+                  {rec.nextTimeSummary}
+                </div>
+              )}
 
               {coachExpanded && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
@@ -920,7 +1089,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
             {/* Set Logger Table */}
             {isCardioRun ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {viewingSets.map((s) => (
+                {viewingSets.map((s, setIdx) => (
                   <div
                     key={s.id}
                     className="card-subtle"
@@ -931,44 +1100,37 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                       gap: 10,
                     }}
                   >
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 44px', gap: 8, alignItems: 'end' }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: canDeleteSets ? '1fr 1fr 44px 28px' : '1fr 1fr 44px',
+                        gap: 8,
+                        alignItems: 'end',
+                      }}
+                    >
                       <div>
                         <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
                           Minutes
                         </label>
-                        <input
-                          type="number"
-                          className="set-input"
+                        <NumericSetInput
                           value={s.reps}
-                          onChange={(e) =>
-                            handleSetFieldChange(
-                              exState.instanceId,
-                              viewingProfileId,
-                              s.id,
-                              'reps',
-                              Number(e.target.value)
-                            )
+                          onValueChange={(v) =>
+                            handleSetFieldChange(exState.instanceId, viewingProfileId, s.id, 'reps', v)
                           }
+                          ariaLabel={`Run ${setIdx + 1} minutes`}
                         />
                       </div>
                       <div>
                         <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
                           Miles
                         </label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          className="set-input"
-                          value={s.distanceMiles ?? ''}
-                          onChange={(e) =>
-                            handleSetFieldChange(
-                              exState.instanceId,
-                              viewingProfileId,
-                              s.id,
-                              'distanceMiles',
-                              Number(e.target.value)
-                            )
+                        <NumericSetInput
+                          value={s.distanceMiles}
+                          allowDecimal
+                          onValueChange={(v) =>
+                            handleSetFieldChange(exState.instanceId, viewingProfileId, s.id, 'distanceMiles', v)
                           }
+                          ariaLabel={`Run ${setIdx + 1} miles`}
                         />
                       </div>
                       <button
@@ -979,6 +1141,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                       >
                         <Check size={18} strokeWidth={3} />
                       </button>
+                      {canDeleteSets && renderDeleteSetButton(s.id, setIdx + 1)}
                     </div>
                     <div>
                       <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
@@ -1005,14 +1168,14 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
               </div>
             ) : isCardioSteady ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {viewingSets.map((s) => (
+                {viewingSets.map((s, setIdx) => (
                   <div
                     key={s.id}
                     className="card-subtle"
                     style={{
                       background: s.completed ? 'var(--success-soft)' : 'var(--surface-2)',
                       display: 'grid',
-                      gridTemplateColumns: '90px 1fr 44px',
+                      gridTemplateColumns: canDeleteSets ? '90px 1fr 44px 28px' : '90px 1fr 44px',
                       gap: 8,
                       alignItems: 'end',
                     }}
@@ -1021,24 +1184,17 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                       <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
                         Minutes
                       </label>
-                      <input
-                        type="number"
-                        className="set-input"
+                      <NumericSetInput
                         value={s.reps}
-                        onChange={(e) =>
-                          handleSetFieldChange(
-                            exState.instanceId,
-                            viewingProfileId,
-                            s.id,
-                            'reps',
-                            Number(e.target.value)
-                          )
+                        onValueChange={(v) =>
+                          handleSetFieldChange(exState.instanceId, viewingProfileId, s.id, 'reps', v)
                         }
+                        ariaLabel={`Cardio ${setIdx + 1} minutes`}
                       />
                     </div>
                     <div>
                       <label className="xsmall muted" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                        Machine & Level
+                        Machine &amp; Level
                       </label>
                       <input
                         type="text"
@@ -1065,6 +1221,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     >
                       <Check size={18} strokeWidth={3} />
                     </button>
+                    {canDeleteSets && renderDeleteSetButton(s.id, setIdx + 1)}
                   </div>
                 ))}
               </div>
@@ -1083,6 +1240,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     {isTimedWeight ? 'Seconds' : 'Reps'}
                   </span>
                   <span style={{ textAlign: 'center' }}>Done</span>
+                  <span aria-hidden="true" />
                 </div>
 
                 {viewingSets.map((s, setIdx) => (
@@ -1102,37 +1260,21 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                         Bodyweight
                       </div>
                     ) : (
-                      <input
-                        type="number"
-                        step="2.5"
-                        className="set-input"
+                      <NumericSetInput
                         value={s.weight}
-                        onChange={(e) =>
-                          handleSetFieldChange(
-                            exState.instanceId,
-                            viewingProfileId,
-                            s.id,
-                            'weight',
-                            Number(e.target.value)
-                          )
+                        allowDecimal
+                        onValueChange={(v) =>
+                          handleSetFieldChange(exState.instanceId, viewingProfileId, s.id, 'weight', v)
                         }
-                        aria-label={`Set ${setIdx + 1} weight`}
+                        ariaLabel={`Set ${setIdx + 1} weight`}
                       />
                     )}
-                    <input
-                      type="number"
-                      className="set-input"
+                    <NumericSetInput
                       value={s.reps}
-                      onChange={(e) =>
-                        handleSetFieldChange(
-                          exState.instanceId,
-                          viewingProfileId,
-                          s.id,
-                          'reps',
-                          Number(e.target.value)
-                        )
+                      onValueChange={(v) =>
+                        handleSetFieldChange(exState.instanceId, viewingProfileId, s.id, 'reps', v)
                       }
-                      aria-label={`Set ${setIdx + 1} reps`}
+                      ariaLabel={`Set ${setIdx + 1} ${isTimedWeight ? 'seconds' : 'reps'}`}
                     />
                     <button
                       type="button"
@@ -1142,6 +1284,7 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     >
                       <Check size={18} strokeWidth={3} />
                     </button>
+                    {renderDeleteSetButton(s.id, setIdx + 1)}
                   </div>
                 ))}
 
@@ -1165,6 +1308,18 @@ export const ActiveWorkoutScreen: React.FC<ActiveWorkoutScreenProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+            )}
+
+            {cardUndo && (
+              <div className="set-undo-bar" role="status">
+                <span>
+                  Set {cardUndo.index + 1} removed
+                  {session.isPartnerMode ? ` for ${profiles[cardUndo.profileId].name}` : ''}
+                </span>
+                <button type="button" className="set-undo-btn" onClick={handleUndoDeleteSet}>
+                  <Undo2 size={13} /> Undo
+                </button>
               </div>
             )}
 
