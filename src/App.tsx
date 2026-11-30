@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ActiveWorkoutScreen } from './components/ActiveWorkoutScreen';
+import { LockScreen } from './components/LockScreen';
 import { ProgressScreen } from './components/ProgressScreen';
 import { RestTimer } from './components/RestTimer';
 import { SettingsScreen } from './components/SettingsScreen';
@@ -32,6 +33,7 @@ import {
 import { createActiveSession, getAllExercises, getOverrideKey } from './utils/coach';
 import { getDefaultAppState, loadAppState, saveAppState } from './utils/storage';
 import {
+  DEFAULT_SYNC_DB_URL,
   SYNC_OFF_STATUS,
   SyncConfig,
   SyncEngine,
@@ -109,6 +111,24 @@ export function App() {
   const handleSaveSyncConfig = (next: SyncConfig) => {
     saveSyncConfig(next);
     setSyncConfig(next);
+  };
+
+  const handleUnlocked = (room: string, dbUrl: string) => {
+    handleSaveSyncConfig({
+      enabled: true,
+      dbUrl: dbUrl || DEFAULT_SYNC_DB_URL,
+      room,
+      auth: '',
+    });
+  };
+
+  const handleLockApp = () => {
+    handleSaveSyncConfig({
+      enabled: false,
+      dbUrl: syncConfig.dbUrl || DEFAULT_SYNC_DB_URL,
+      room: '',
+      auth: '',
+    });
   };
 
   const handleSyncNow = () => {
@@ -422,6 +442,15 @@ export function App() {
     setActiveTab('today');
   };
 
+  if (!isSyncConfigUsable(syncConfig)) {
+    return (
+      <LockScreen
+        dbUrl={syncConfig.dbUrl || DEFAULT_SYNC_DB_URL}
+        onUnlocked={handleUnlocked}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <div className="app-glow" />
@@ -556,6 +585,7 @@ export function App() {
             syncStatus={syncStatus}
             onSaveSyncConfig={handleSaveSyncConfig}
             onSyncNow={handleSyncNow}
+            onLockApp={handleLockApp}
           />
         )}
       </main>

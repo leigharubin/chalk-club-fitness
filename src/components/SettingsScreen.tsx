@@ -1,8 +1,11 @@
 import React, { useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   Dumbbell,
+  Lock,
   Moon,
   RefreshCw,
   RotateCcw,
@@ -21,9 +24,9 @@ import { AppState, ExercisePreference, ProfileId, ProfileSettings, ThemeMode } f
 import { getAllExercises } from '../utils/coach';
 import { exportBackupJson, parseBackupJson } from '../utils/storage';
 import {
+  DEFAULT_SYNC_DB_URL,
   SyncConfig,
   SyncStatus,
-  generateRoomCode,
   normalizeDbUrl,
   validateSyncConfig,
 } from '../utils/sync';
@@ -48,6 +51,7 @@ interface SettingsScreenProps {
   syncStatus: SyncStatus;
   onSaveSyncConfig: (config: SyncConfig) => void;
   onSyncNow: () => void;
+  onLockApp: () => void;
 }
 
 const SYNC_STATUS_LABEL: Record<SyncStatus['kind'], string> = {
@@ -71,28 +75,24 @@ const LiveSyncCard: React.FC<{
   status: SyncStatus;
   onSave: (config: SyncConfig) => void;
   onSyncNow: () => void;
-}> = ({ config, status, onSave, onSyncNow }) => {
-  const [dbUrl, setDbUrl] = useState(config.dbUrl);
-  const [room, setRoom] = useState(config.room);
-  const [auth, setAuth] = useState(config.auth);
+  onLockApp: () => void;
+}> = ({ config, status, onSave, onSyncNow, onLockApp }) => {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [dbUrl, setDbUrl] = useState(config.dbUrl || DEFAULT_SYNC_DB_URL);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const draft: SyncConfig = { enabled: true, dbUrl: normalizeDbUrl(dbUrl), room: room.trim(), auth: auth.trim() };
-  const dirty =
-    draft.dbUrl !== normalizeDbUrl(config.dbUrl) || draft.room !== config.room.trim() || draft.auth !== config.auth.trim();
+  const normalizedDraftUrl = normalizeDbUrl(dbUrl);
+  const dirty = normalizedDraftUrl !== normalizeDbUrl(config.dbUrl || DEFAULT_SYNC_DB_URL);
 
-  const handleConnect = () => {
+  const handleSaveAdvanced = () => {
+    const draft: SyncConfig = {
+      ...config,
+      enabled: true,
+      dbUrl: normalizedDraftUrl,
+    };
     const err = validateSyncConfig(draft);
     setFormError(err);
     if (!err) onSave(draft);
-  };
-
-  const handleToggle = () => {
-    if (config.enabled) {
-      onSave({ ...config, enabled: false });
-      return;
-    }
-    handleConnect();
   };
 
   return (
@@ -115,65 +115,9 @@ const LiveSyncCard: React.FC<{
         </span>
       </div>
       <p className="xsmall muted" style={{ margin: 0 }}>
-        Use the app on both phones at once: sets, history and profile changes show up on the other phone
-        in seconds. Enter the same database URL and room code on both phones. Theme and the selected
-        profile stay per-phone. Works offline and catches up when you reconnect.
+        Always-on sync across every phone unlocked with your Gym Club password. Sets, history, and
+        profile updates stay in sync automatically; theme and active profile stay per-phone.
       </p>
-
-      <label className="xsmall muted" style={{ fontWeight: 700 }}>
-        Firebase Realtime Database URL
-        <input
-          type="url"
-          className="text-input"
-          placeholder="https://your-project-default-rtdb.firebaseio.com"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          value={dbUrl}
-          onChange={(e) => setDbUrl(e.target.value)}
-          style={{ marginTop: 4 }}
-        />
-      </label>
-
-      <label className="xsmall muted" style={{ fontWeight: 700 }}>
-        Room code (shared secret — same on both phones)
-        <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-          <input
-            type="text"
-            className="text-input"
-            placeholder="e.g. a long random code"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            value={room}
-            onChange={(e) => setRoom(e.target.value)}
-            style={{ flex: 1 }}
-          />
-          <button
-            type="button"
-            className="btn-secondary"
-            style={{ minHeight: 40, fontSize: 12, padding: '0 10px' }}
-            onClick={() => setRoom(generateRoomCode())}
-          >
-            Generate
-          </button>
-        </div>
-      </label>
-
-      <label className="xsmall muted" style={{ fontWeight: 700 }}>
-        Auth token (optional)
-        <input
-          type="password"
-          className="text-input"
-          placeholder="Only if your database rules require it"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          value={auth}
-          onChange={(e) => setAuth(e.target.value)}
-          style={{ marginTop: 4 }}
-        />
-      </label>
 
       {(formError || (status.kind === 'error' && status.message)) && (
         <div className="xsmall" style={{ color: 'var(--danger)', fontWeight: 600 }}>
@@ -184,38 +128,78 @@ const LiveSyncCard: React.FC<{
         <div className="xsmall muted">{status.message}</div>
       )}
       {config.enabled && status.lastSyncedAt && (
-        <div className="xsmall muted">Last sent: {new Date(status.lastSyncedAt).toLocaleTimeString()}</div>
+        <div className="xsmall muted">Last synced: {new Date(status.lastSyncedAt).toLocaleTimeString()}</div>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <button
           type="button"
-          className={config.enabled ? 'btn-secondary' : 'btn-primary'}
+          className="btn-primary"
           style={{ minHeight: 42, fontSize: 13 }}
-          onClick={handleToggle}
+          disabled={!config.enabled}
+          onClick={onSyncNow}
         >
-          {config.enabled ? 'Turn Sync Off' : 'Turn Sync On'}
+          <RefreshCw size={14} /> Sync Now
         </button>
-        {config.enabled && dirty ? (
-          <button type="button" className="btn-primary" style={{ minHeight: 42, fontSize: 13 }} onClick={handleConnect}>
-            Save & Reconnect
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn-secondary"
-            style={{ minHeight: 42, fontSize: 13 }}
-            disabled={!config.enabled}
-            onClick={onSyncNow}
-          >
-            <RefreshCw size={14} /> Sync Now
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn-secondary"
+          style={{ minHeight: 42, fontSize: 13 }}
+          onClick={onLockApp}
+        >
+          <Lock size={14} /> Lock App
+        </button>
       </div>
-      <p className="xsmall muted" style={{ margin: 0 }}>
-        Joining a room merges this phone’s history into it; the room’s profile settings win. Setup steps:
-        see SYNC_SETUP.md in the project.
-      </p>
+
+      <button
+        type="button"
+        onClick={() => setShowAdvanced((v) => !v)}
+        style={{
+          background: 'transparent',
+          border: 'none',
+          padding: '2px 0 0',
+          color: 'var(--muted, #888)',
+          fontSize: 12,
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          cursor: 'pointer',
+          width: '100%',
+        }}
+      >
+        <span>Advanced database settings</span>
+        {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+      </button>
+
+      {showAdvanced && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label className="xsmall muted" style={{ fontWeight: 700 }}>
+            Firebase Realtime Database URL
+            <input
+              type="url"
+              className="text-input"
+              placeholder={DEFAULT_SYNC_DB_URL}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              value={dbUrl}
+              onChange={(e) => setDbUrl(e.target.value)}
+              style={{ marginTop: 4 }}
+            />
+          </label>
+          {dirty && (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ minHeight: 38, fontSize: 12 }}
+              onClick={handleSaveAdvanced}
+            >
+              Save Database URL
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -254,6 +238,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   syncStatus,
   onSaveSyncConfig,
   onSyncNow,
+  onLockApp,
 }) => {
   const [editingProfileId, setEditingProfileId] = useState<ProfileId>(state.activeProfile);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -348,7 +333,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </div>
 
       {/* Live Sync between phones */}
-      <LiveSyncCard config={syncConfig} status={syncStatus} onSave={onSaveSyncConfig} onSyncNow={onSyncNow} />
+      <LiveSyncCard
+        config={syncConfig}
+        status={syncStatus}
+        onSave={onSaveSyncConfig}
+        onSyncNow={onSyncNow}
+        onLockApp={onLockApp}
+      />
 
       {/* Profile Calibration Editor */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
