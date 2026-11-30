@@ -261,10 +261,16 @@ export function getRecommendationForExercise(
   // Working weight = the weight actually used for the most sets (ties -> the harder one).
   // Deliberately NOT floored at the calibrated start weight: if they lifted lighter than
   // recommended, next time starts from what they really did.
-  const { weight: workingWeight, reps: repsAtWorking } = getWorkingSetSummary(
-    completedSets,
-    isCounterweight
-  );
+  const summary = getWorkingSetSummary(completedSets, isCounterweight);
+  const repsAtWorking = summary.reps;
+  // A weighted lift logged at 0 lbs means the weight wasn't entered—fall back to the
+  // calibrated start weight rather than "progressing" from 0. (0 is valid for counterweight.)
+  const startWeight =
+    typeof profile.customStartWeights[exercise.id] === 'number'
+      ? profile.customStartWeights[exercise.id]
+      : exercise.baseWeight[profile.id];
+  const workingWeight =
+    summary.weight <= 0 && !isCounterweight && startWeight > 0 ? startWeight : summary.weight;
   const rating = lastEntry.log.rating;
   const inc = exercise.incrementLbs || 2.5;
   const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
@@ -400,7 +406,12 @@ export function getLiveRecommendation(
   const isBodyweight = exercise.loggingType === 'bodyweight_reps';
   const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
   const last = done[done.length - 1];
-  const remainingWeight = isBodyweight ? 0 : last.weight;
+  // 0 lbs on a weighted (non-counterweight) lift = weight not entered; keep the planned weight.
+  const remainingWeight = isBodyweight
+    ? 0
+    : last.weight <= 0 && exercise.id !== 'assisted-pullup-dip'
+    ? base.suggestedWeight
+    : last.weight;
   const remainingReps = last.reps >= base.suggestedReps ? base.suggestedReps : last.reps;
 
   // Project next session as if the exercise were finished exactly as logged so far.
@@ -453,7 +464,10 @@ export function getLiveRecommendation(
   const remaining = isBodyweight
     ? `${remainingReps} reps`
     : `${remainingWeight} lbs × ${remainingReps}${unitSuffix}`;
-  const adjustmentNote = `Adjusted: you logged ${did} (plan was ${plan}), so remaining sets are set to ${remaining}. ${nextTimeSummary}.`;
+  const anyRemaining = sessionSets.some((s) => !s.completed);
+  const adjustmentNote = anyRemaining
+    ? `Adjusted: you logged ${did} (plan was ${plan}), so remaining sets are set to ${remaining}. ${nextTimeSummary}.`
+    : `Adjusted: you logged ${did} (plan was ${plan}). ${nextTimeSummary}.`;
 
   return {
     ...base,
@@ -495,9 +509,24 @@ export function adaptRemainingSets(
   ) {
     return nextSets;
   }
+  // Only sets AFTER the one that was just logged/edited are re-targeted; earlier
+  // (skipped) sets are never touched.
+  let changedIdx = -1;
+  if (prevSets.length === nextSets.length) {
+    nextSets.forEach((s, i) => {
+      const p = prevSets[i];
+      if (p.completed !== s.completed || p.weight !== s.weight || p.reps !== s.reps) changedIdx = i;
+    });
+  }
+  if (changedIdx < 0) {
+    nextSets.forEach((s, i) => {
+      if (s.completed) changedIdx = i;
+    });
+  }
   let touched = false;
-  const result = nextSets.map((s) => {
+  const result = nextSets.map((s, i) => {
     if (
+      i > changedIdx &&
       !s.completed &&
       Math.abs(s.weight - before.suggestedWeight) < 0.01 &&
       s.reps === before.suggestedReps
