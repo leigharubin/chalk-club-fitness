@@ -1,5 +1,5 @@
 import { EXERCISES } from '../data/exercises';
-import { getPairedTemplatesForDay } from '../data/workouts';
+import { applyWeekdaySetCap, getPairedTemplatesForDay } from '../data/workouts';
 import {
   ActiveExerciseState,
   ActiveSession,
@@ -36,6 +36,10 @@ export interface ExerciseRecommendation {
   progressionLabel: string;
   progressionTone: 'up' | 'steady' | 'down' | 'start';
   coachTip: string;
+  /** True when guidance was re-based on what was actually logged rather than the plan. */
+  adjusted?: boolean;
+  /** Human-readable explanation of the adjustment (also prepended to coachTip). */
+  adjustmentNote?: string;
 }
 
 export function roundToGymIncrement(value: number, increment: number): number {
@@ -83,7 +87,8 @@ export function getRecommendationForExercise(
   exercise: Exercise,
   profile: ProfileSettings,
   targetReps: number,
-  history: CompletedWorkout[]
+  history: CompletedWorkout[],
+  depth = 0
 ): ExerciseRecommendation {
   const lastEntry = getLastExerciseLog(history, profile.id, exercise.id);
 
@@ -155,9 +160,8 @@ export function getRecommendationForExercise(
     };
   }
 
-  // Bodyweight reps
-  if (exercise.loggingType === 'bodyweight_reps') {
-    if (!lastEntry) {
+  if (!lastEntry) {
+    if (exercise.loggingType === 'bodyweight_reps') {
       return {
         suggestedWeight: 0,
         suggestedReps: targetReps,
@@ -167,6 +171,36 @@ export function getRecommendationForExercise(
         coachTip: `Aim for ${targetReps} crisp, controlled reps per set.`,
       };
     }
+    const customStart = profile.customStartWeights[exercise.id];
+    const baseWeight =
+      typeof customStart === 'number' ? customStart : exercise.baseWeight[profile.id];
+    return {
+      suggestedWeight: baseWeight,
+      suggestedReps: targetReps,
+      lastSummary: null,
+      progressionLabel: 'Calibrated Start',
+      progressionTone: 'start',
+      coachTip: `Starting right in ${profile.name}'s calibrated zone (${baseWeight} lbs). Rate how it feels after and I’ll dial in next time!`,
+    };
+  }
+
+  // Plan that was in effect for the last logged session (history before it), used to
+  // detect when what was actually done differs from what was recommended.
+  const priorPlan =
+    depth === 0
+      ? getRecommendationForExercise(
+          exercise,
+          profile,
+          targetReps,
+          history.filter(
+            (w) => new Date(w.date).getTime() < new Date(lastEntry.workoutDate).getTime()
+          ),
+          depth + 1
+        )
+      : null;
+
+  // Bodyweight reps
+  if (exercise.loggingType === 'bodyweight_reps') {
     const completedSets = lastEntry.log.sets.filter((s) => s.completed);
     const avgReps = Math.round(
       completedSets.reduce((sum, s) => sum + s.reps, 0) / Math.max(1, completedSets.length)
@@ -182,16 +216,31 @@ export function getRecommendationForExercise(
       progressionLabel = '+2 Reps Progression';
       progressionTone = 'up';
       coachTip = 'Felt easy last time—pushing +2 reps per set today!';
-    } else if (rating === 'just_right' && avgReps >= targetReps) {
-      nextReps = avgReps + 1;
-      progressionLabel = '+1 Rep Progression';
-      progressionTone = 'up';
-      coachTip = 'Crushed your target reps last time—try +1 clean rep today.';
     } else if (rating === 'too_heavy') {
       nextReps = Math.max(6, avgReps - 2);
       progressionLabel = 'Ease Back Slightly';
       progressionTone = 'down';
       coachTip = 'Felt very tough last time—focus on quality reps and full range.';
+    } else if (rating === 'tough') {
+      nextReps = avgReps;
+      progressionLabel = 'Consolidate Reps';
+      coachTip = `Felt tough at ${avgReps} reps—repeat it and make every rep smoother.`;
+    } else if (avgReps >= targetReps) {
+      nextReps = avgReps + 1;
+      progressionLabel = '+1 Rep Progression';
+      progressionTone = 'up';
+      coachTip = 'Crushed your target reps last time—try +1 clean rep today.';
+    } else {
+      nextReps = Math.min(targetReps, avgReps + 1);
+      progressionLabel = nextReps > avgReps ? '+1 Rep Target' : 'Hold & Perfect Form';
+      progressionTone = nextReps > avgReps ? 'up' : 'steady';
+      coachTip = `Building from the ${avgReps} reps you actually did—aim for ${nextReps} clean reps per set.`;
+    }
+
+    let adjustmentNote: string | undefined;
+    if (priorPlan && priorPlan.suggestedReps !== avgReps) {
+      adjustmentNote = `Adjusted to what you actually did last time: ${avgReps} reps (plan was ${priorPlan.suggestedReps}).`;
+      coachTip = `${adjustmentNote} ${coachTip}`;
     }
 
     return {
@@ -201,91 +250,260 @@ export function getRecommendationForExercise(
       progressionLabel,
       progressionTone,
       coachTip,
+      adjusted: Boolean(adjustmentNote),
+      adjustmentNote,
     };
   }
 
   // Weight + reps or Weight + seconds (suitcase carry)
-  const customStart = profile.customStartWeights[exercise.id];
-  const baseWeight =
-    typeof customStart === 'number' ? customStart : exercise.baseWeight[profile.id];
-
-  if (!lastEntry) {
-    return {
-      suggestedWeight: baseWeight,
-      suggestedReps: targetReps,
-      lastSummary: null,
-      progressionLabel: 'Calibrated Start',
-      progressionTone: 'start',
-      coachTip: `Starting right in ${profile.name}'s calibrated zone (${baseWeight} lbs). Rate how it feels after and I’ll dial in next time!`,
-    };
-  }
-
   const isCounterweight = exercise.id === 'assisted-pullup-dip';
   const completedSets = lastEntry.log.sets.filter((s) => s.completed);
-  const topWeight = isCounterweight
-    ? Math.min(...completedSets.map((s) => s.weight))
-    : Math.max(...completedSets.map((s) => s.weight), baseWeight);
-  const avgReps = Math.round(
-    completedSets.reduce((sum, s) => sum + s.reps, 0) / Math.max(1, completedSets.length)
+  // Working weight = the weight actually used for the most sets (ties -> the harder one).
+  // Deliberately NOT floored at the calibrated start weight: if they lifted lighter than
+  // recommended, next time starts from what they really did.
+  const { weight: workingWeight, reps: repsAtWorking } = getWorkingSetSummary(
+    completedSets,
+    isCounterweight
   );
   const rating = lastEntry.log.rating;
   const inc = exercise.incrementLbs || 2.5;
+  const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
+  const hitTarget = repsAtWorking >= targetReps;
+  const harder = (w: number) =>
+    isCounterweight ? Math.max(0, roundToGymIncrement(w - inc, inc)) : roundToGymIncrement(w + inc, inc);
+  const easier = (w: number) =>
+    isCounterweight ? roundToGymIncrement(w + inc, inc) : Math.max(inc, roundToGymIncrement(w - inc, inc));
 
-  let nextWeight = topWeight;
+  let nextWeight = workingWeight;
   let nextReps = targetReps;
   let progressionLabel = 'Hold Steady';
   let progressionTone: ExerciseRecommendation['progressionTone'] = 'steady';
   let coachTip = 'Solid groove last time—repeat this weight and own every single rep.';
 
-  if (rating === 'too_easy') {
-    nextWeight = isCounterweight
-      ? Math.max(0, roundToGymIncrement(topWeight - inc, inc))
-      : roundToGymIncrement(topWeight + inc, inc);
-    progressionLabel = isCounterweight ? `-${inc} lbs Assist Level Up` : `+${inc} lbs Level Up`;
-    progressionTone = 'up';
-    coachTip = isCounterweight
-      ? `Last time felt too easy—dropped assistance by ${inc} lbs so you lift more of your own bodyweight!`
-      : `Last time felt too easy—bumped your target up +${inc} lbs today!`;
-  } else if (rating === 'just_right' && avgReps >= targetReps) {
-    nextWeight = isCounterweight
-      ? Math.max(0, roundToGymIncrement(topWeight - inc, inc))
-      : roundToGymIncrement(topWeight + inc, inc);
-    progressionLabel = isCounterweight ? `-${inc} lbs Assist` : `+${inc} lbs Progression`;
-    progressionTone = 'up';
-    coachTip = isCounterweight
-      ? `Hit all ${targetReps} reps cleanly—reducing counterweight by ${inc} lbs today!`
-      : `Hit all ${targetReps} reps cleanly last time—ready for +${inc} lbs today!`;
-  } else if (rating === 'just_right') {
-    nextWeight = topWeight;
-    nextReps = Math.min(targetReps, avgReps + 1);
-    progressionLabel = '+1 Rep Target';
-    progressionTone = 'up';
-    coachTip = `Same setting (${topWeight} lbs), aiming to add +1 rep per set.`;
-  } else if (rating === 'tough') {
-    nextWeight = topWeight;
-    progressionLabel = 'Consolidate Weight';
-    progressionTone = 'steady';
-    coachTip = `Felt tough at ${topWeight} lbs last time—keeping steady so it feels smoother today.`;
-  } else if (rating === 'too_heavy') {
-    nextWeight = isCounterweight
-      ? roundToGymIncrement(topWeight + inc, inc)
-      : Math.max(inc, roundToGymIncrement(topWeight - inc, inc));
+  if (rating === 'too_heavy') {
+    nextWeight = easier(workingWeight);
+    nextReps = hitTarget ? targetReps : Math.min(targetReps, repsAtWorking + 2);
     progressionLabel = isCounterweight ? `+${inc} lbs Assist` : `-${inc} lbs Reset`;
     progressionTone = 'down';
     coachTip = isCounterweight
       ? `Added +${inc} lbs of counterweight so you hit crisp full-range reps.`
-      : `Felt too heavy last time—dialed back ${inc} lbs so your form stays crisp.`;
+      : `Felt too heavy at ${workingWeight} lbs last time—dialed back ${inc} lbs so your form stays crisp.`;
+  } else if (hitTarget && rating === 'tough') {
+    nextWeight = workingWeight;
+    progressionLabel = 'Consolidate Weight';
+    coachTip = `Felt tough at ${workingWeight} lbs last time—keeping steady so it feels smoother today.`;
+  } else if (hitTarget) {
+    nextWeight = harder(workingWeight);
+    progressionLabel = isCounterweight
+      ? `-${inc} lbs Assist${rating === 'too_easy' ? ' Level Up' : ''}`
+      : `+${inc} lbs ${rating === 'too_easy' ? 'Level Up' : 'Progression'}`;
+    progressionTone = 'up';
+    coachTip =
+      rating === 'too_easy'
+        ? isCounterweight
+          ? `Last time felt too easy—dropped assistance by ${inc} lbs so you lift more of your own bodyweight!`
+          : `Last time felt too easy—bumped your target up +${inc} lbs today!`
+        : isCounterweight
+        ? `Hit all ${targetReps}${unitSuffix} cleanly—reducing counterweight by ${inc} lbs today!`
+        : `Hit all ${targetReps}${unitSuffix} cleanly at ${workingWeight} lbs last time—ready for +${inc} lbs today!`;
+  } else if (repsAtWorking < Math.ceil(targetReps * 0.6)) {
+    // Fell well short of the target: lighten the load and rebuild reps.
+    nextWeight = easier(workingWeight);
+    nextReps = Math.min(targetReps, repsAtWorking + 2);
+    progressionLabel = isCounterweight ? `+${inc} lbs Assist` : `-${inc} lbs Rebuild`;
+    progressionTone = 'down';
+    coachTip = `Only ${repsAtWorking}${unitSuffix} per set at ${workingWeight} lbs last time—${
+      isCounterweight ? 'adding a little assistance' : `easing to ${nextWeight} lbs`
+    } and aiming for ${nextReps}${unitSuffix}.`;
+  } else {
+    // Close to target: same weight, build reps toward the target.
+    nextWeight = workingWeight;
+    nextReps = Math.min(targetReps, repsAtWorking + (rating === 'too_easy' ? 2 : 1));
+    progressionLabel = `+${nextReps - repsAtWorking} Rep Target`;
+    progressionTone = 'up';
+    coachTip = `Same weight (${workingWeight} lbs), building from ${repsAtWorking} to ${nextReps}${unitSuffix} per set.`;
   }
 
-  const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
+  let adjustmentNote: string | undefined;
+  if (
+    priorPlan &&
+    (Math.abs(priorPlan.suggestedWeight - workingWeight) > 0.01 ||
+      priorPlan.suggestedReps !== repsAtWorking)
+  ) {
+    adjustmentNote = `Adjusted to what you actually did last time: ${workingWeight} lbs × ${repsAtWorking}${unitSuffix} (plan was ${priorPlan.suggestedWeight} × ${priorPlan.suggestedReps}${unitSuffix}).`;
+    coachTip = `${adjustmentNote} ${coachTip}`;
+  }
+
   return {
     suggestedWeight: nextWeight,
     suggestedReps: nextReps,
-    lastSummary: `Last time: ${completedSets.length}×${avgReps}${unitSuffix} @ ${topWeight} lbs${rating ? ` · ${formatRatingLabel(rating)}` : ''}`,
+    lastSummary: `Last time: ${completedSets.length}×${repsAtWorking}${unitSuffix} @ ${workingWeight} lbs${rating ? ` · ${formatRatingLabel(rating)}` : ''}`,
     progressionLabel,
     progressionTone,
     coachTip,
+    adjusted: Boolean(adjustmentNote),
+    adjustmentNote,
   };
+}
+
+/**
+ * Summarizes completed sets as the weight used for the most sets (ties -> heavier,
+ * or lighter for counterweight-assisted machines) and the average reps at that weight.
+ */
+export function getWorkingSetSummary(
+  completedSets: LoggedSet[],
+  isCounterweight = false
+): { weight: number; reps: number } {
+  if (completedSets.length === 0) return { weight: 0, reps: 0 };
+  const counts = new Map<number, number>();
+  for (const s of completedSets) counts.set(s.weight, (counts.get(s.weight) || 0) + 1);
+  let weight = completedSets[0].weight;
+  let best = 0;
+  for (const [w, c] of counts) {
+    const harder = isCounterweight ? w < weight : w > weight;
+    if (c > best || (c === best && harder)) {
+      weight = w;
+      best = c;
+    }
+  }
+  const atWeight = completedSets.filter((s) => s.weight === weight);
+  const reps = Math.round(atWeight.reduce((sum, s) => sum + s.reps, 0) / atWeight.length);
+  return { weight, reps };
+}
+
+export interface LiveRecommendation extends ExerciseRecommendation {
+  /** What the coach expects next session if the exercise is finished as logged so far. */
+  nextTimeSummary?: string;
+}
+
+/**
+ * In-session guidance. Starts from the history-based recommendation, then, once sets are
+ * logged in the current session, re-bases the target for the REMAINING sets on what was
+ * actually done (e.g. plan 100×10 but logged 90×8 -> remaining sets 90×8).
+ * `suggestedWeight` / `suggestedReps` are the targets for the remaining sets.
+ */
+export function getLiveRecommendation(
+  exercise: Exercise,
+  profile: ProfileSettings,
+  targetReps: number,
+  history: CompletedWorkout[],
+  sessionSets: LoggedSet[],
+  sessionRating?: DifficultyRating
+): LiveRecommendation {
+  const base = getRecommendationForExercise(exercise, profile, targetReps, history);
+  if (exercise.loggingType === 'cardio_run' || exercise.loggingType === 'cardio_steady') {
+    return base;
+  }
+  const done = sessionSets.filter((s) => s.completed);
+  if (done.length === 0) return base;
+
+  const isBodyweight = exercise.loggingType === 'bodyweight_reps';
+  const unitSuffix = exercise.loggingType === 'weight_time' ? 's' : '';
+  const last = done[done.length - 1];
+  const remainingWeight = isBodyweight ? 0 : last.weight;
+  const remainingReps = last.reps >= base.suggestedReps ? base.suggestedReps : last.reps;
+
+  // Project next session as if the exercise were finished exactly as logged so far.
+  const projected = getRecommendationForExercise(
+    exercise,
+    profile,
+    targetReps,
+    [
+      {
+        id: '__live-projection__',
+        profileId: profile.id,
+        templateId: '',
+        templateTitle: '',
+        focusTag: 'Strength',
+        date: new Date(
+          Math.max(Date.now(), ...history.map((w) => new Date(w.date).getTime())) + 1000
+        ).toISOString(),
+        durationMinutes: 0,
+        wasPartnerMode: false,
+        exercises: [
+          {
+            exerciseId: exercise.id,
+            exerciseName: exercise.name,
+            category: exercise.category,
+            loggingType: exercise.loggingType,
+            sets: done,
+            rating: sessionRating,
+          },
+        ],
+      },
+      ...history,
+    ],
+    1 // skip "plan vs actual" note for the projection itself
+  );
+  const nextTimeSummary = isBodyweight
+    ? `Next time: ${projected.suggestedReps} reps`
+    : `Next time: ${projected.suggestedWeight} lbs × ${projected.suggestedReps}${unitSuffix}`;
+
+  const changed =
+    (!isBodyweight && Math.abs(remainingWeight - base.suggestedWeight) > 0.01) ||
+    remainingReps !== base.suggestedReps;
+  if (!changed) {
+    return { ...base, nextTimeSummary };
+  }
+
+  const did = isBodyweight ? `${last.reps} reps` : `${last.weight} lbs × ${last.reps}${unitSuffix}`;
+  const plan = isBodyweight
+    ? `${base.suggestedReps} reps`
+    : `${base.suggestedWeight} × ${base.suggestedReps}${unitSuffix}`;
+  const remaining = isBodyweight
+    ? `${remainingReps} reps`
+    : `${remainingWeight} lbs × ${remainingReps}${unitSuffix}`;
+  const adjustmentNote = `Adjusted: you logged ${did} (plan was ${plan}), so remaining sets are set to ${remaining}. ${nextTimeSummary}.`;
+
+  return {
+    ...base,
+    suggestedWeight: remainingWeight,
+    suggestedReps: remainingReps,
+    progressionLabel: 'Adjusted to Your Sets',
+    progressionTone: remainingWeight < base.suggestedWeight || remainingReps < base.suggestedReps ? 'down' : 'steady',
+    coachTip: adjustmentNote,
+    adjusted: true,
+    adjustmentNote,
+    nextTimeSummary,
+  };
+}
+
+/**
+ * Re-targets the not-yet-completed sets after a set is logged/edited/unchecked.
+ * Pass the exercise's sets before (`prevSets`) and after (`nextSets`) the change.
+ * Only incomplete sets still holding the previous auto-target are updated, so values
+ * the user typed by hand are never overwritten. Returns `nextSets` (same reference)
+ * when nothing needs to change.
+ */
+export function adaptRemainingSets(
+  exercise: Exercise,
+  profile: ProfileSettings,
+  targetReps: number,
+  history: CompletedWorkout[],
+  prevSets: LoggedSet[],
+  nextSets: LoggedSet[]
+): LoggedSet[] {
+  const before = getLiveRecommendation(exercise, profile, targetReps, history, prevSets);
+  const after = getLiveRecommendation(exercise, profile, targetReps, history, nextSets);
+  if (
+    Math.abs(before.suggestedWeight - after.suggestedWeight) < 0.01 &&
+    before.suggestedReps === after.suggestedReps
+  ) {
+    return nextSets;
+  }
+  let touched = false;
+  const result = nextSets.map((s) => {
+    if (
+      !s.completed &&
+      Math.abs(s.weight - before.suggestedWeight) < 0.01 &&
+      s.reps === before.suggestedReps
+    ) {
+      touched = true;
+      return { ...s, weight: after.suggestedWeight, reps: after.suggestedReps };
+    }
+    return s;
+  });
+  return touched ? result : nextSets;
 }
 
 function preferenceRank(pref?: ExercisePreference): number {
@@ -483,8 +701,11 @@ export function createActiveSession(
   history: CompletedWorkout[],
   disabledEquipmentIds: string[],
   customExercises?: Record<string, Exercise>,
-  exerciseOverrides?: Record<string, string>
+  exerciseOverrides?: Record<string, string>,
+  startedAtDate: Date = new Date()
 ): ActiveSession {
+  // Weekday (Mon–Fri) sessions are capped to 16 working sets; weekends use the full plan.
+  template = applyWeekdaySetCap(template, startedAtDate);
   const participants: ProfileId[] = isPartnerMode
     ? primaryProfile === 'leighton'
       ? ['leighton', 'kini']
@@ -495,7 +716,7 @@ export function createActiveSession(
   const kiniCompletedCount = history.filter((w) => w.profileId === 'kini').length;
 
   const paired =
-    template.owner !== 'partner' ? getPairedTemplatesForDay(template.dayNumber) : {};
+    template.owner !== 'partner' ? getPairedTemplatesForDay(template.dayNumber, startedAtDate) : {};
 
   let exercises: ActiveExerciseState[] = [];
 
@@ -724,7 +945,7 @@ export function createActiveSession(
     dayNumber: template.dayNumber,
     templateTitle: template.title,
     focusTag: template.focusTag,
-    startedAt: new Date().toISOString(),
+    startedAt: startedAtDate.toISOString(),
     isPartnerMode,
     primaryProfile,
     participants,
