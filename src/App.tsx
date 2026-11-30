@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -31,6 +31,16 @@ import {
 } from './types';
 import { createActiveSession, getAllExercises, getOverrideKey } from './utils/coach';
 import { getDefaultAppState, loadAppState, saveAppState } from './utils/storage';
+import {
+  SYNC_OFF_STATUS,
+  SyncConfig,
+  SyncEngine,
+  SyncStatus,
+  forgetSyncRoomState,
+  isSyncConfigUsable,
+  loadSyncConfig,
+  saveSyncConfig,
+} from './utils/sync';
 
 type TabId = 'today' | 'workout' | 'progress' | 'settings';
 
@@ -53,11 +63,57 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('today');
   const [restTimer, setRestTimer] = useState<TimerState | null>(null);
   const [finishSummary, setFinishSummary] = useState<FinishSummary | null>(null);
+  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(SYNC_OFF_STATUS);
+  const syncRef = useRef<SyncEngine | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Persist state to localStorage
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  // Live sync engine (only when configured + enabled on this device)
+  useEffect(() => {
+    if (!isSyncConfigUsable(syncConfig)) {
+      setSyncStatus(SYNC_OFF_STATUS);
+      return;
+    }
+    const engine = new SyncEngine({
+      config: syncConfig,
+      getDefaults: getDefaultAppState,
+      onRemoteChange: () => setState((prev) => engine.rebuild(prev)),
+      onStatus: setSyncStatus,
+    });
+    syncRef.current = engine;
+    engine.start(stateRef.current);
+    setState((prev) => engine.rebuild(prev));
+    return () => {
+      engine.stop();
+      if (syncRef.current === engine) syncRef.current = null;
+    };
+  }, [syncConfig]);
+
+  // Every committed local change goes to the sync engine (no-op for remote-applied changes)
+  useEffect(() => {
+    syncRef.current?.ingestLocal(state);
+  }, [state]);
+
+  // Switching profile on this phone may join a partner session started on the other phone
+  useEffect(() => {
+    const engine = syncRef.current;
+    if (engine) setState((prev) => engine.rebuild(prev));
+  }, [state.activeProfile]);
+
+  const handleSaveSyncConfig = (next: SyncConfig) => {
+    saveSyncConfig(next);
+    setSyncConfig(next);
+  };
+
+  const handleSyncNow = () => {
+    syncRef.current?.reconnect();
+  };
 
   // Apply theme & active profile color attributes to HTML root
   useEffect(() => {
@@ -143,7 +199,9 @@ export function App() {
       const partnerId: ProfileId = participantId === 'leighton' ? 'kini' : 'leighton';
 
       newCompletedWorkouts.push({
-        id: `workout-${participantId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        // Deterministic per session+person, so if both phones tap Finish on a shared
+        // (synced) session the entries merge instead of duplicating.
+        id: `workout-${participantId}-${session.id}`,
         profileId: participantId,
         templateId: session.templateId,
         templateTitle: session.templateTitle,
@@ -175,10 +233,11 @@ export function App() {
       };
     }
 
+    const newIds = new Set(newCompletedWorkouts.map((w) => w.id));
     setState((prev) => ({
       ...prev,
       profiles: nextProfiles,
-      history: [...newCompletedWorkouts, ...prev.history],
+      history: [...newCompletedWorkouts, ...prev.history.filter((w) => !newIds.has(w.id))],
       activeSession: null,
     }));
     setRestTimer(null);
@@ -352,10 +411,12 @@ export function App() {
   };
 
   const handleImportState = (nextState: AppState) => {
+    if (!syncRef.current) forgetSyncRoomState();
     setState(nextState);
   };
 
   const handleResetAll = () => {
+    if (!syncRef.current) forgetSyncRoomState();
     setState(getDefaultAppState());
     setRestTimer(null);
     setActiveTab('today');
@@ -372,7 +433,29 @@ export function App() {
             <span className="brand-dot" />
             GYM CLUB
           </div>
-          <div className="brand-sub">Leighton & Kini</div>
+          <div className="brand-sub">
+            Leighton & Kini
+            {syncStatus.kind !== 'off' && (
+              <span
+                title={`Live sync: ${syncStatus.kind}${syncStatus.pending ? ` (${syncStatus.pending} pending)` : ''}`}
+                aria-label={`Live sync ${syncStatus.kind}`}
+                style={{
+                  display: 'inline-block',
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  marginLeft: 6,
+                  verticalAlign: 'middle',
+                  background:
+                    syncStatus.kind === 'connected'
+                      ? 'var(--success)'
+                      : syncStatus.kind === 'error'
+                        ? 'var(--danger)'
+                        : 'var(--warn)',
+                }}
+              />
+            )}
+          </div>
         </div>
 
         <div className="header-right">
@@ -469,6 +552,10 @@ export function App() {
             onClearSampleData={handleClearSampleData}
             onImportState={handleImportState}
             onResetAll={handleResetAll}
+            syncConfig={syncConfig}
+            syncStatus={syncStatus}
+            onSaveSyncConfig={handleSaveSyncConfig}
+            onSyncNow={handleSyncNow}
           />
         )}
       </main>
