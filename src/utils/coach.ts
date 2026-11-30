@@ -483,6 +483,10 @@ export function adaptRemainingSets(
   prevSets: LoggedSet[],
   nextSets: LoggedSet[]
 ): LoggedSet[] {
+  // Un-checking a set never rewrites the remaining sets: their values may have been
+  // typed (or cascaded) by hand and should survive an accidental tap.
+  const doneCount = (list: LoggedSet[]) => list.filter((s) => s.completed).length;
+  if (doneCount(nextSets) < doneCount(prevSets)) return nextSets;
   const before = getLiveRecommendation(exercise, profile, targetReps, history, prevSets);
   const after = getLiveRecommendation(exercise, profile, targetReps, history, nextSets);
   if (
