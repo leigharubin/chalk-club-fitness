@@ -84,4 +84,17 @@ const n3 = getRecommendationForExercise(ex, prof, 10, h3);
 console.log('Then 3x 95x10 (on plan):', n3.suggestedWeight, 'x', n3.suggestedReps, '| adjusted=', !!n3.adjusted);
 const n4 = getRecommendationForExercise(ex, prof, 10, [hist('2026-11-23T11:00:00Z', [mk(100, 5), mk(100, 5), mk(100, 4)])]);
 console.log('Way short (100x5):', n4.suggestedWeight, 'x', n4.suggestedReps, '|', n4.coachTip);
+// Verifier repro: earlier skipped set must not be re-targeted
+const skip = [mk(100, 10, false), mk(100, 10, false), mk(100, 10, false), mk(100, 10, false)];
+const skipNext = skip.map((s, i) => (i === 2 ? { ...s, weight: 90, reps: 8, completed: true } : s));
+const skipRes = adaptRemainingSets(ex, prof, 10, [], skip, skipNext);
+console.log('Check set3 at 90x8 with sets 1-2 skipped:', fmt(skipRes));
+assert(skipRes[0].weight === 100 && skipRes[1].weight === 100 && skipRes[3].weight === 90 && skipRes[3].reps === 8, 'only later sets re-targeted');
+// 0-weight logged on a weighted lift is treated as "not entered"
+const z = getRecommendationForExercise(ex, prof, 10, [hist('2026-11-23T11:00:00Z', [mk(0, 10), mk(0, 10)])]);
+console.log('Logged 0 lbs x10:', z.suggestedWeight, 'x', z.suggestedReps, '|', z.coachTip);
+assert(z.suggestedWeight >= 100, '0-weight log does not reset to 0');
+const allDone = getLiveRecommendation(ex, prof, 10, [], [mk(90, 8), mk(90, 8)]);
+console.log('All sets done off-plan:', allDone.coachTip);
+assert(!allDone.coachTip.includes('remaining'), 'no remaining-sets text when all done');
 console.log('\nALL CHECKS PASSED');
