@@ -9,7 +9,7 @@ import { liveTotals } from './lib/stats';
 import { getDefaultAppState, hasSavedState, loadAppState, saveAppState, upkeep } from './lib/storage';
 import { isSyncConfigUsable, loadSyncConfig, saveSyncConfig, type SyncConfig } from './lib/sync/config';
 import { SYNC_OFF, SyncEngine, type SyncStatus } from './lib/sync/engine';
-import { afterHold, type Timer } from './lib/timer';
+import { afterHold, LATE_MS, loadTimers, nextDeadline, OVER_MS, persistTimers, setPersonTimer, type Timer, type Timers } from './lib/timer';
 import { BUILD, isNewer, startUpdates } from './lib/update';
 import { BuildPage } from './screens/AddDay';
 import { DayPage } from './screens/Day';
@@ -22,8 +22,8 @@ import { SettingsPage } from './screens/Settings';
 import { StatsScreen } from './screens/Stats';
 import { WhoScreen } from './screens/Who';
 import { WorkoutPage } from './screens/Workout';
-import type { AppState, LogKey, ProfileId } from './types';
-import { Toasts, useNow, useToasts } from './ui/bits';
+import { partnerOf, PROFILE_IDS, type AppState, type LogKey, type ProfileId } from './types';
+import { PersonDot, Toasts, useNow, useToasts } from './ui/bits';
 
 const UI_KEY = 'gym_club_ui_v1';
 const REST_KEY = 'gym_club_rest_v1';
@@ -202,47 +202,65 @@ const Club: React.FC<{ config: SyncConfig; onConfig: (c: SyncConfig) => void }> 
     if (isNewer(newestPeer, BUILD)) updates.current?.check(); // the other phone already has a newer version
   }, [newestPeer]);
 
-  // ---------- Rest and timed sets ----------
+  // ---------- Rest and timed sets (one per person) ----------
 
-  const [rest, setRest] = useState<Timer | null>(() => {
-    const t = readJson<Timer>(REST_KEY);
-    return t && (t.hold || t.endsAt > Date.now()) ? t : null;
-  });
+  const [timers, setTimers] = useState<Timers>(() => loadTimers(readJson(REST_KEY), first.state.activeProfile));
+  const timersRef = useRef(timers);
+  timersRef.current = timers;
+
+  const setTimer = useCallback((pid: ProfileId, next: Timer | null) => {
+    setTimers((prev) => setPersonTimer(prev, pid, next));
+  }, []);
+
   /** A timed set ended at `at`: on to the other side, or check it off and rest. */
   const holdEnded = useCallback(
-    (t: Timer, at: number) => {
+    (pid: ProfileId, t: Timer, at: number) => {
       const h = t.hold!;
       const { next, did } = afterHold(t, at);
-      if (did === undefined) return setRest(next);
+      if (did === undefined) return setTimer(pid, next);
       const key = A.logKey(h.week, h.day, h.pid);
       const log = act((s) => A.logHold(s, key, h.k, h.id, did)).logs[key];
       const more = Object.values(log?.sets ?? {}).some((rows) => rows.some((r) => !r.done && r.type !== 'w'));
-      setRest(more && loadPrefs().autoRest ? next : null);
+      setTimer(pid, more && loadPrefs().autoRest ? next : null);
     },
-    [act]
+    [act, setTimer]
   );
+
   useEffect(() => {
-    writeJson(REST_KEY, rest?.over ? null : rest);
-    if (!rest) return;
-    if (rest.over) {
-      const id = window.setTimeout(() => setRest(null), 8000);
-      return () => window.clearTimeout(id);
-    }
-    const end = () => {
-      if (Date.now() < rest.endsAt) return;
-      // Woken up long after it ran out: no need to ring.
-      const late = Date.now() - rest.endsAt > 3000;
-      if (!late) chime(loadPrefs().sound);
-      if (rest.hold) holdEnded(rest, rest.endsAt);
-      else setRest(late ? null : { ...rest, over: true });
+    writeJson(REST_KEY, persistTimers(timers));
+    const soonest = nextDeadline(timers);
+    if (soonest === null) return;
+    const sweep = () => {
+      const now = Date.now();
+      const cur = timersRef.current;
+      let ring = false;
+      const doneHolds: { pid: ProfileId; t: Timer }[] = [];
+      let next = cur;
+      for (const p of PROFILE_IDS) {
+        const t = cur[p];
+        if (!t) continue;
+        if (t.over) {
+          if (now - (t.overAt ?? now) >= OVER_MS) next = setPersonTimer(next, p, null);
+          continue;
+        }
+        if (now < t.endsAt) continue;
+        // Woken up long after it ran out: no need to ring.
+        const late = now - t.endsAt > LATE_MS;
+        if (!late) ring = true;
+        if (t.hold) doneHolds.push({ pid: p, t });
+        else next = setPersonTimer(next, p, late ? null : { ...t, over: true, overAt: now });
+      }
+      if (ring) chime(loadPrefs().sound);
+      if (next !== cur) setTimers(next);
+      for (const { pid: p, t } of doneHolds) holdEnded(p, t, t.endsAt);
     };
-    const id = window.setTimeout(end, Math.max(0, rest.endsAt - Date.now()) + 30);
-    document.addEventListener('visibilitychange', end);
+    const id = window.setTimeout(sweep, Math.max(0, soonest - Date.now()));
+    document.addEventListener('visibilitychange', sweep);
     return () => {
       window.clearTimeout(id);
-      document.removeEventListener('visibilitychange', end);
+      document.removeEventListener('visibilitychange', sweep);
     };
-  }, [rest, holdEnded]);
+  }, [timers, holdEnded]);
 
   // ---------- Looks ----------
 
@@ -273,9 +291,12 @@ const Club: React.FC<{ config: SyncConfig; onConfig: (c: SyncConfig) => void }> 
       replace,
       setTab,
       toast: show,
-      rest,
-      setRest,
-      endHold: () => rest?.hold && holdEnded(rest, Date.now()),
+      timers,
+      setTimer,
+      endHold: (p) => {
+        const t = timersRef.current[p];
+        if (t?.hold) holdEnded(p, t, Date.now());
+      },
       sync: {
         status,
         config,
@@ -289,7 +310,7 @@ const Club: React.FC<{ config: SyncConfig; onConfig: (c: SyncConfig) => void }> 
       update,
       replaceState: (next) => act((s) => upkeep({ ...next, activeProfile: s.activeProfile, theme: s.theme }).state),
     }),
-    [state, all, me, week, act, push, back, replace, setTab, show, rest, holdEnded, status, config, onConfig, update]
+    [state, all, me, week, act, push, back, replace, setTab, show, timers, setTimer, holdEnded, status, config, onConfig, update]
   );
 
   const Screen = TABS.find((t) => t.id === tab)!.Screen;
@@ -367,7 +388,7 @@ const PageView: React.FC<{ page: PageSpec }> = ({ page: p }) => {
 
 /** Your open workout, one tap away from any tab. */
 const InProgress: React.FC<{ logKey: LogKey }> = ({ logKey }) => {
-  const { state, all, rest, push } = React.useContext(GymContext)!;
+  const { state, all, timers, push } = React.useContext(GymContext)!;
   const now = useNow(1000);
   const { weekKey, dayId, pid } = A.parseLogKey(logKey);
   const day = state.weeks[weekKey]?.days[dayId];
@@ -375,6 +396,10 @@ const InProgress: React.FC<{ logKey: LogKey }> = ({ logKey }) => {
   if (!day || !log) return null;
   const items = itemsFor(day, pid);
   const t = liveTotals(log, (k) => all[day.items[k]?.ids[pid] ?? ''], items.map((it) => it.k));
+  const running = [pid, partnerOf(pid)]
+    .map((p) => ({ p, timer: timers[p] }))
+    .filter((x): x is { p: ProfileId; timer: Timer } => Boolean(x.timer && (x.timer.over || x.timer.endsAt > now)));
+  const named = running.length > 1 || running.some((x) => x.p !== pid);
   return (
     <div className="mini">
       <button type="button" className="row" onClick={() => push({ t: 'workout', week: weekKey, day: dayId })} aria-label={`Back to ${day.title}`}>
@@ -386,8 +411,21 @@ const InProgress: React.FC<{ logKey: LogKey }> = ({ logKey }) => {
             {clock((now - new Date(log.startedAt).getTime()) / 1000)}, {t.done} of {t.total} sets
           </span>
         </span>
-        {rest && (rest.over || rest.endsAt > now) && (
-          <span className="accent strong num">{rest.over ? 'Rest is over' : `${rest.hold ? rest.label : 'Rest'} ${clock(Math.ceil((rest.endsAt - now) / 1000))}`}</span>
+        {running.length > 0 && (
+          <span className="mini-timers">
+            {running.map(({ p, timer }) => (
+              <span key={p} className="mini-timer accent strong num" data-accent={state.profiles[p].accent}>
+                {named && <PersonDot profile={state.profiles[p]} />}
+                {timer.over
+                  ? named
+                    ? 'Done'
+                    : 'Rest is over'
+                  : named
+                    ? clock(Math.ceil((timer.endsAt - now) / 1000))
+                    : `${timer.hold ? timer.label : 'Rest'} ${clock(Math.ceil((timer.endsAt - now) / 1000))}`}
+              </span>
+            ))}
+          </span>
         )}
         <ChevronUp size={22} className="chev" aria-hidden="true" />
       </button>

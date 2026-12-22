@@ -8,6 +8,7 @@ const FILES: Record<string, string> = {
   'db-chest-press': '0289-SpYC0Kp',
   'incline-db-press': '0314-ns0SIbU',
   'machine-chest-press': '0577-T0yTjgW',
+  'cable-chest-press': '0151-7xI5MXA',
   'cybex-pec-deck': '0596-v3xmPAR',
   'cable-fly': '0227-Pr9Rhf4',
   'incline-pushups': '0493-B1EVP9F',
@@ -20,6 +21,7 @@ const FILES: Record<string, string> = {
   'chest-supported-tbar-row': '0606-aaXr7ld',
   'plate-loaded-high-row': '0581-nZZZy9m',
   'lat-pulldown': '0198-RVwzP10',
+  'neutral-grip-pulldown': '0579-7F1DVzn',
   'assisted-pullup-dip': '0017-kiJ4Z2K',
   'single-arm-lat-pulldown': '3563-U5INZY6',
   'seated-cable-row': '0861-fUBheHs',
@@ -73,3 +75,18 @@ export const thumbFor = (exerciseId: string): string | null =>
 /** A how-to video search for any exercise, animated or not. */
 export const videoSearchUrl = (name: string): string =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to ${name.replace(/[()]/g, '')} proper form`)}`;
+
+const preloaded = new Set<string>();
+
+/** Warm the browser and service-worker cache for a workout's GIFs. */
+export function preloadGifs(exerciseIds: string[]): void {
+  if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  for (const id of exerciseIds) {
+    const url = gifFor(id);
+    if (!url || preloaded.has(url)) continue;
+    preloaded.add(url);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+  }
+}

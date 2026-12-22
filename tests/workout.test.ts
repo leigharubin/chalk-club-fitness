@@ -6,7 +6,8 @@ import { liveRecords, recordsByWorkout } from '../src/lib/coach';
 import { itemsFor, weekList } from '../src/lib/plan';
 import { liftTrends, weekHistory } from '../src/lib/stats';
 import { getDefaultAppState } from '../src/lib/storage';
-import { afterHold, holdTimer, type Hold } from '../src/lib/timer';
+import { afterHold, EMPTY_TIMERS, hasAnyTimer, holdTimer, loadTimers, nextDeadline, OVER_MS, persistTimers, restTimer, setPersonTimer, type Hold } from '../src/lib/timer';
+import { gifFor, thumbFor } from '../src/data/media';
 import type { AppState, CompletedWorkout, ProfileId, SetRow } from '../src/types';
 
 const WEEK = '2026-12-21';
@@ -174,4 +175,54 @@ test('weekly bars and strongest lifts', () => {
   assert.equal(lift.ex.id, bench.id);
   assert.ok(Math.abs(lift.now - 209) < 0.01 && Math.abs(lift.change! - 19) < 0.01, `${lift.now} ${lift.change}`);
   assert.equal(liftTrends(state, 'kini', 5, now).length, 0);
+});
+
+test('timers are independent per person and migrate legacy saved timers', () => {
+  const lRest = restTimer(90, 'Bench Press', 1000);
+  const kRest = restTimer(60, 'Chest Press', 1000);
+  let timers = setPersonTimer(EMPTY_TIMERS, 'leighton', lRest);
+  timers = setPersonTimer(timers, 'kini', kRest);
+  assert.equal(timers.leighton?.endsAt, 91_000);
+  assert.equal(timers.kini?.endsAt, 61_000);
+  assert.equal(hasAnyTimer(timers, ['leighton', 'kini']), true);
+  assert.equal(nextDeadline(timers, 1000), 61_030, 'earliest running timer wins');
+
+  // Finishing Kini leaves Leighton untouched
+  const afterKini = setPersonTimer(timers, 'kini', { ...kRest, over: true, overAt: 61_000 });
+  assert.equal(afterKini.leighton?.endsAt, 91_000);
+  assert.equal(nextDeadline(afterKini, 61_000), 61_000 + OVER_MS, 'over banner clears before Leighton ends');
+  assert.deepEqual(persistTimers(afterKini), { leighton: lRest, kini: null }, 'over notices are not persisted');
+
+  // Clearing Leighton keeps Kini
+  const onlyKini = setPersonTimer(timers, 'leighton', null);
+  assert.equal(onlyKini.leighton, null);
+  assert.equal(onlyKini.kini?.endsAt, 61_000);
+  assert.equal(hasAnyTimer(onlyKini, ['leighton']), false);
+  assert.equal(hasAnyTimer(onlyKini, ['leighton', 'kini']), true);
+
+  // Loading new format drops expired non-hold timers
+  const restored = loadTimers(timers, 'leighton', 70_000);
+  assert.equal(restored.leighton?.endsAt, 91_000);
+  assert.equal(restored.kini, null);
+
+  // Migrating an old single-timer record preserves it under the owner (or active profile)
+  const legacyRest = loadTimers(lRest, 'kini', 5000);
+  assert.equal(legacyRest.kini?.endsAt, 91_000);
+  assert.equal(legacyRest.leighton, null);
+  const legacyHold = holdTimer({ week: WEEK, day: 'push', pid: 'leighton', k: 'abs', id: '1', seconds: 30, sides: 1, rest: 45 }, 1000);
+  const migratedHold = loadTimers(legacyHold, 'kini', 5000);
+  assert.equal(migratedHold.leighton?.hold?.pid, 'leighton');
+  assert.equal(migratedHold.kini, null);
+});
+
+test('all mapped exercise GIFs and thumbnails resolve cleanly', () => {
+  assert.equal(gifFor('cable-chest-press'), './gifs/0151-7xI5MXA.gif');
+  assert.equal(thumbFor('cable-chest-press'), './thumbs/0151-7xI5MXA.webp');
+  assert.equal(gifFor('neutral-grip-pulldown'), './gifs/0579-7F1DVzn.gif');
+  assert.equal(thumbFor('neutral-grip-pulldown'), './thumbs/0579-7F1DVzn.webp');
+  for (const id of Object.keys(EXERCISES)) {
+    const g = gifFor(id);
+    const t = thumbFor(id);
+    assert.equal(Boolean(g), Boolean(t), `${id} should have both gif and thumb or neither`);
+  }
 });

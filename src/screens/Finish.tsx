@@ -51,7 +51,7 @@ export const FinishSheet: React.FC<{ week: string; day: PlannedDay; pid: Profile
       saved = res.saved;
       return res.state;
     });
-    g.setRest(null);
+    saving.forEach(({ p }) => g.setTimer(p, null));
     g.replace({ t: 'summary', ids: saved.map((w) => w.id) });
   };
 

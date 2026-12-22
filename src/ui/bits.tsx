@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, ChevronRight, Minus, Plus, X } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { thumbFor } from '../data/media';
+import { gifFor, thumbFor } from '../data/media';
 import type { Exercise, ProfileId, ProfileSettings } from '../types';
 
 // ===================== Hooks =====================
@@ -230,9 +230,19 @@ export const Stepper: React.FC<{ value: string; label: string; onStep: (dir: 1 |
   </div>
 );
 
-export const Thumb: React.FC<{ exercise: Exercise | undefined; id?: string; large?: boolean }> = ({ exercise, id, large }) => {
-  const src = (id && thumbFor(id)) || (exercise && thumbFor(exercise.id)) || `./thumbs/m-${exercise?.primary[0] ?? 'abs'}.webp`;
-  return <img className={`thumb${large ? ' large' : ''}`} src={src} alt="" width={44} height={44} loading="lazy" decoding="async" />;
+export const Thumb: React.FC<{ exercise: Exercise | undefined; id?: string; large?: boolean; animate?: boolean }> = ({ exercise, id, large, animate }) => {
+  const exId = id ?? exercise?.id;
+  const gif = animate && exId ? gifFor(exId) : null;
+  const still = (exId && thumbFor(exId)) || `./thumbs/m-${exercise?.primary[0] ?? 'abs'}.webp`;
+  if (gif) {
+    return (
+      <picture className={`thumb${large ? ' large' : ''}`}>
+        <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
+        <img src={gif} alt="" width={44} height={44} loading="lazy" decoding="async" />
+      </picture>
+    );
+  }
+  return <img className={`thumb${large ? ' large' : ''}`} src={still} alt="" width={44} height={44} loading="lazy" decoding="async" />;
 };
 
 /** A person's initial. Filled with their color and checked when they are done. */

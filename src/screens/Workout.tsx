@@ -1,6 +1,7 @@
-import { Check, ChevronDown, CloudOff, EllipsisVertical, Flame, Info, Play, Plus, Timer, Trash2, Trophy } from 'lucide-react';
+import { Check, ChevronDown, CloudOff, EllipsisVertical, ExternalLink, Flame, Info, Play, PlayCircle, Plus, Timer, Trash2, Trophy } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dayDef } from '../data/days';
+import { gifFor, preloadGifs, thumbFor, videoSearchUrl } from '../data/media';
 import { useGym } from '../gym';
 import * as A from '../lib/actions';
 import { big, EFFORT_LABEL, formatSet, liveRecords, musclesOf, num, pastLogs, previousFor, RECORD_LABEL, recordValue, repsLabel, stepLoad, suggest, usesWeight, type RecordKind } from '../lib/coach';
@@ -8,15 +9,15 @@ import { clock, duration } from '../lib/dates';
 import { keepAwake, loadPrefs, unlockSound } from '../lib/device';
 import { groupLabel, itemsFor, rangeFor } from '../lib/plan';
 import { finishedDay, hasDone, liveTotals } from '../lib/stats';
-import { holdTimer, restTimer } from '../lib/timer';
+import { hasAnyTimer, holdTimer, restTimer } from '../lib/timer';
 import { partnerOf, type AppState, type Effort, type Exercise, type LoggedSet, type LogKey, type PlannedItem, type ProfileId, type SetRow, type SetType, type Who, type WorkoutLog } from '../types';
-import { Page, Row, Segmented, Sheet, Thumb, useNow, useOverlay, useScrollLock } from '../ui/bits';
+import { Page, PersonDot, Row, Segmented, Sheet, Thumb, useNow, useOverlay, useScrollLock } from '../ui/bits';
 import { BodyMap } from '../ui/Figure';
 import { Keypad, padNumber } from '../ui/Keypad';
 import { RestBar } from '../ui/RestBar';
 import { Guide, ItemMenu, SwapSheet } from './Day';
 import { FinishSheet } from './Finish';
-import { ExercisePicker } from './Picker';
+import { ExercisePicker, muscleNames } from './Picker';
 import { isHere, syncText } from './Sync';
 
 type FieldId = 'w' | 'r' | 'mi';
@@ -102,9 +103,12 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
   const [typing, setTyping] = useState<{ k: string; id: string } | null>(null);
   const [adding, setAdding] = useState<Who | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [openDemos, setOpenDemos] = useState<Record<string, boolean>>({});
 
   const scroller = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const didInit = useRef(false);
+  const anchorRef = useRef<{ k: string; top: number } | null>(null);
   const page = useOverlay(() => (padRef.current ? closePad() : g.back()));
   useScrollLock();
 
@@ -135,6 +139,9 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
   }, []);
 
   useEffect(() => (prefs.awake ? keepAwake() : undefined), [prefs.awake]);
+  useEffect(() => {
+    if (day) preloadGifs(Object.values(day.items).flatMap(A.idsOf));
+  }, [day]);
 
   /** Bring an exercise to the top of the list. */
   const goTo = (k: string, smooth = true) => {
@@ -145,11 +152,47 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
     box.scrollTo({ top, behavior: smooth && !reducedMotion() ? 'smooth' : 'instant' });
   };
 
-  // Coming back to a workout under way: start at the first exercise that still has sets.
+  /** First exercise currently visible in the scroll viewport. */
+  const visibleItemKey = (): string | undefined => {
+    const box = scroller.current;
+    if (!box) return undefined;
+    const boxTop = box.getBoundingClientRect().top;
+    return items.find((it) => {
+      const el = document.getElementById(blockId(it.k));
+      return el && el.getBoundingClientRect().bottom > boxTop + 32;
+    })?.k;
+  };
+
+  /** Switch between people while keeping the current exercise anchored in place on screen. */
+  const switchPerson = (next: ProfileId, anchorKey?: string | null) => {
+    if (next === pid) return;
+    leaveField();
+    closePad();
+    const box = scroller.current;
+    if (box && anchorKey !== null) {
+      const k = anchorKey ?? visibleItemKey();
+      const el = k ? document.getElementById(blockId(k)) : null;
+      if (k && el) anchorRef.current = { k, top: el.getBoundingClientRect().top - box.getBoundingClientRect().top };
+    }
+    setPid(next);
+  };
+
+  // On open, jump to the first unfinished exercise. On a person switch, hold the tapped exercise still.
   useLayoutEffect(() => {
-    if (!log || !items.some((it) => hasDone(log.sets[it.k]))) return;
-    const next = items.find((it) => isOpen(log.sets[it.k] ?? []));
-    if (next && next !== items[0]) goTo(next.k, false);
+    if (!didInit.current) {
+      didInit.current = true;
+      if (!log || !items.some((it) => hasDone(log.sets[it.k]))) return;
+      const next = items.find((it) => isOpen(log.sets[it.k] ?? []));
+      if (next && next !== items[0]) goTo(next.k, false);
+      return;
+    }
+    const anchor = anchorRef.current;
+    anchorRef.current = null;
+    const box = scroller.current;
+    const el = anchor ? document.getElementById(blockId(anchor.k)) : null;
+    if (anchor && box && el) {
+      box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - anchor.top;
+    }
   }, [pid]);
 
   // Keep the set being typed above the keypad.
@@ -162,7 +205,8 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
   }, [pad?.k, pad?.id]);
 
   // Messages sit above whatever is docked at the bottom.
-  const docked = Boolean(pad || g.rest);
+  const hasTimers = hasAnyTimer(g.timers, people);
+  const docked = Boolean(pad || hasTimers);
   useLayoutEffect(() => {
     const el = dock.current;
     if (!el) return;
@@ -185,6 +229,9 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
 
   const real = state.logs[key];
   const done = !real ? finishedDay(state.history, week, dayId, pid) : undefined;
+  const finishedPeople = Object.fromEntries(
+    people.map((p) => [p, Boolean(!state.logs[A.logKey(week, dayId, p)] && finishedDay(state.history, week, dayId, p))])
+  ) as Partial<Record<ProfileId, boolean>>;
   const exOf = (k: string): Exercise | undefined => all[day.items[k]?.ids[pid] ?? ''];
   const totals = liveTotals(log, exOf, items.map((it) => it.k));
   const def = dayDef(day.kind);
@@ -197,9 +244,9 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
     const group = it.ss ? items.filter((x) => x.ss === it.ss) : [it];
     const later = group.slice(group.findIndex((x) => x.k === it.k) + 1).find((x) => isOpen(logNow.sets[x.k] ?? []));
     if (later && row.type !== 'w') return void requestAnimationFrame(() => goTo(later.k));
-    if (!items.some((x) => isOpen(logNow.sets[x.k] ?? []))) return g.setRest(null);
+    if (!items.some((x) => isOpen(logNow.sets[x.k] ?? []))) return g.setTimer(pid, null);
     const rest = row.type === 'w' ? Math.min(60, it.rest) : it.rest;
-    if (prefs.autoRest && rest > 0) g.setRest(restTimer(rest, exOf(it.k)?.name ?? ''));
+    if (prefs.autoRest && rest > 0) g.setTimer(pid, restTimer(rest, exOf(it.k)?.name ?? ''));
     const first = group.find((x) => isOpen(logNow.sets[x.k] ?? []));
     if (group.length > 1 && first && first.k !== it.k) requestAnimationFrame(() => goTo(first.k));
   };
@@ -236,7 +283,7 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
     closePad();
     const s = edit((s0) => s0);
     const seconds = s.logs[key]?.sets[it.k]?.find((r) => r.id === row.id)?.r ?? row.r;
-    g.setRest(holdTimer({ week, day: dayId, pid, k: it.k, id: row.id, seconds, sides: ex.eachSide ? 2 : 1, rest: groupLabel(items, it)?.last === false ? 0 : it.rest }));
+    g.setTimer(pid, holdTimer({ week, day: dayId, pid, k: it.k, id: row.id, seconds, sides: ex.eachSide ? 2 : 1, rest: groupLabel(items, it)?.last === false ? 0 : it.rest }));
   };
 
   const padItem = pad ? items.find((it) => it.k === pad.k) : undefined;
@@ -284,7 +331,7 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
     leaveField();
     const before = g.act((s) => s).logs[key];
     g.act((s) => A.discardLog(s, key));
-    g.setRest(null);
+    g.setTimer(pid, null);
     g.back();
     if (before) g.toast('Workout discarded', { action: { label: 'Undo', run: () => g.act((s) => ({ ...s, logs: { ...s.logs, [key]: before } })) } });
   };
@@ -329,11 +376,7 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
               people={people}
               pid={pid}
               views={views}
-              onPick={(p) => {
-                leaveField();
-                closePad();
-                setPid(p);
-              }}
+              onPick={(p) => switchPerson(p, null)}
             />
           )}
 
@@ -351,12 +394,18 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
                   it={it}
                   ex={exOf(it.k)}
                   pid={pid}
+                  people={people}
+                  views={views}
+                  finishedPeople={finishedPeople}
                   rows={rowsOf(it.k)}
                   log={log}
                   pad={pad?.k === it.k ? pad : null}
                   first={!it.ss || items[i - 1]?.ss !== it.ss}
                   group={groupLabel(items, it)}
-                  holding={g.rest?.hold?.pid === pid && g.rest.hold.k === it.k ? g.rest.hold.id : null}
+                  holding={g.timers[pid]?.hold?.k === it.k ? g.timers[pid]!.hold!.id : null}
+                  demoOpen={Boolean(openDemos[it.k])}
+                  onToggleDemo={() => setOpenDemos((d) => ({ ...d, [it.k]: !d[it.k] }))}
+                  onSwitch={(p) => switchPerson(p, it.k)}
                   onHold={(row) => hold(it, row)}
                   onOpen={(id, f) => open(it.k, id, f)}
                   onTick={(row) => tick(it, row)}
@@ -387,10 +436,10 @@ export const WorkoutPage: React.FC<{ week: string; dayId: string; who?: ProfileI
         </div>
       </div>
 
-      {(g.rest || keypad) && (
+      {(hasTimers || keypad) && (
         <div className="dock" ref={dock}>
           <div>
-            <RestBar slim={Boolean(keypad)} />
+            <RestBar pid={pid} people={people} slim={Boolean(keypad)} onSwitch={(p) => switchPerson(p)} />
             {keypad}
           </div>
         </div>
@@ -542,6 +591,9 @@ const ExerciseBlock: React.FC<{
   it: PlannedItem;
   ex: Exercise | undefined;
   pid: ProfileId;
+  people: ProfileId[];
+  views: Partial<Record<ProfileId, WorkoutLog | null>>;
+  finishedPeople: Partial<Record<ProfileId, boolean>>;
   rows: SetRow[];
   log: WorkoutLog;
   pad: Pad | null;
@@ -550,6 +602,9 @@ const ExerciseBlock: React.FC<{
   group: ReturnType<typeof groupLabel>;
   /** The timed set being counted down right now. */
   holding: string | null;
+  demoOpen: boolean;
+  onToggleDemo: () => void;
+  onSwitch: (p: ProfileId) => void;
   onHold: (row: SetRow) => void;
   onOpen: (id: string, f: FieldId) => void;
   onTick: (row: SetRow) => void;
@@ -559,7 +614,32 @@ const ExerciseBlock: React.FC<{
   onAdd: () => void;
   onNote: (text: string) => void;
   onEffort: (e: Effort | undefined) => void;
-}> = ({ it, ex, pid, rows, log, pad, first, group, holding, onHold, onOpen, onTick, onCopy, onType, onMenu, onAdd, onNote, onEffort }) => {
+}> = ({
+  it,
+  ex,
+  pid,
+  people,
+  views,
+  finishedPeople,
+  rows,
+  log,
+  pad,
+  first,
+  group,
+  holding,
+  demoOpen,
+  onToggleDemo,
+  onSwitch,
+  onHold,
+  onOpen,
+  onTick,
+  onCopy,
+  onType,
+  onMenu,
+  onAdd,
+  onNote,
+  onEffort,
+}) => {
   const { state, all, push } = useGym();
   const { history, profiles, customExercises } = state;
   const range = ex ? rangeFor(ex, it.reps) : it.reps;
@@ -567,6 +647,8 @@ const ExerciseBlock: React.FC<{
   if (!ex) return null;
   const other = partnerOf(pid);
   const theirs = it.ids[other];
+  const shared = people.length > 1 && Boolean(it.ids.leighton && it.ids.kini);
+  const gif = gifFor(ex.id);
   const fields = fieldsOf(ex);
   const past = pastLogs(history, pid, ex.id)[0];
   const prev = previousFor(past, rows);
@@ -578,9 +660,17 @@ const ExerciseBlock: React.FC<{
     <section className={`ex${first ? '' : ' ss-prev'}`} id={blockId(it.k)} aria-label={ex.name}>
       {group && <p className="superset">{group.text}</p>}
       <header>
+        <button
+          type="button"
+          className="thumb-btn"
+          onClick={onToggleDemo}
+          aria-expanded={demoOpen}
+          aria-label={demoOpen ? `Hide ${gif ? 'form GIF' : 'form guide'} for ${ex.name}` : `Show ${gif ? 'form GIF' : 'form guide'} for ${ex.name}`}
+        >
+          <Thumb exercise={ex} animate={!demoOpen} />
+        </button>
         <h2>
           <button type="button" className="name" onClick={() => push({ t: 'exercise', id: ex.id, who: pid })}>
-            <Thumb exercise={ex} />
             <span>{ex.name}</span>
           </button>
         </h2>
@@ -588,12 +678,35 @@ const ExerciseBlock: React.FC<{
           <EllipsisVertical size={20} />
         </button>
       </header>
+      {shared && (
+        <div className="ex-who" role="group" aria-label={`Switch person on ${ex.name}`}>
+          {people.map((p) => {
+            const pRows = A.sortRows(views[p]?.sets[it.k] ?? []).filter((r) => r.type !== 'w');
+            const pDone = pRows.filter((r) => r.done).length;
+            const pTotal = pRows.length;
+            const pFinished = Boolean(finishedPeople[p]);
+            const allDone = !pFinished && pTotal > 0 && pDone === pTotal;
+            return (
+              <button key={p} type="button" data-accent={profiles[p].accent} aria-pressed={p === pid} onClick={() => onSwitch(p)}>
+                <PersonDot profile={profiles[p]} />
+                <span className="clip">{profiles[p].name}</span>
+                <span className={`count num${allDone ? ' ok' : ''}`}>{pFinished ? 'Done' : `${pDone}/${pTotal}`}</span>
+                {allDone && <Check size={14} strokeWidth={2.75} className="ok" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="meta">
         {it.rest > 0 && group?.last !== false && (
           <button type="button" className="link" onClick={onMenu}>
             <Timer size={16} /> Rest {clock(it.rest)}
           </button>
         )}
+        <button type="button" className="link" aria-expanded={demoOpen} onClick={onToggleDemo}>
+          {gif ? <PlayCircle size={16} /> : <Info size={16} />}
+          {demoOpen ? (gif ? 'Hide GIF' : 'Hide guide') : gif ? 'Form GIF' : 'Form guide'}
+        </button>
         <span className="num">
           Aim for {repsLabel({ reps: range }, ex)}
           {(ex.type === 'weight_reps' || ex.type === 'bodyweight_reps') && !ex.eachSide && ' reps'}
@@ -605,6 +718,42 @@ const ExerciseBlock: React.FC<{
           </span>
         )}
       </div>
+      {demoOpen && (
+        <div className="demo">
+          {gif ? (
+            <>
+              <div className="demo-stage">
+                <picture>
+                  <source media="(prefers-reduced-motion: reduce)" srcSet={thumbFor(ex.id)!} />
+                  <img src={gif} alt={`${ex.name}, shown step by step`} width={200} height={200} decoding="async" />
+                </picture>
+              </div>
+              <p className="small credit">
+                Animation ©{' '}
+                <a href="https://gymvisual.com/" target="_blank" rel="noopener noreferrer">
+                  Gym visual
+                </a>
+              </p>
+            </>
+          ) : (
+            <div className="demo-map">
+              <BodyMap figure={profiles[pid].figure} primary={ex.primary} secondary={ex.secondary} label={`Works ${muscleNames(ex.primary).toLowerCase()}`} />
+            </div>
+          )}
+          {ex.cues.length > 0 && (
+            <ol className="howto demo-cues">
+              {ex.cues.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ol>
+          )}
+          {!gif && (
+            <a className="link small" style={{ textDecoration: 'none' }} href={videoSearchUrl(ex.name)} target="_blank" rel="noopener noreferrer">
+              Watch a video on YouTube <ExternalLink size={15} />
+            </a>
+          )}
+        </div>
+      )}
       <NoteField value={log.notes[it.k] ?? ''} onSave={onNote} label={`Note for ${ex.name}`} />
       <table className="sets">
         <thead>

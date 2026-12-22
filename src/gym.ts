@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SyncStatus } from './lib/sync/engine';
 import type { SyncConfig } from './lib/sync/config';
-import type { Timer } from './lib/timer';
+import type { Timer, Timers } from './lib/timer';
 import type { AppState, Exercise, ProfileId } from './types';
 
 export type Tab = 'plan' | 'history' | 'exercises' | 'stats';
@@ -29,10 +29,10 @@ export interface Gym {
   replace: (p: PageSpec) => void;
   setTab: (t: Tab) => void;
   toast: (text: ReactNode, opts?: { action?: { label: string; run: () => void }; ms?: number }) => void;
-  rest: Timer | null;
-  setRest: (r: Timer | null) => void;
-  /** Stop a timed set early and log the time held. */
-  endHold: () => void;
+  timers: Timers;
+  setTimer: (pid: ProfileId, r: Timer | null) => void;
+  /** Stop a person's timed set early and log the time held. */
+  endHold: (pid: ProfileId) => void;
   sync: { status: SyncStatus; config: SyncConfig; refresh: () => void; lock: () => void; saveUrl: (url: string) => void };
   /** Set when a newer version is downloaded and waiting. */
   update: (() => void) | null;
