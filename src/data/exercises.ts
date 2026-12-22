@@ -1,1316 +1,804 @@
-import { Exercise } from '../types';
+import type { Exercise, LoggingType } from '../types';
+import type { Muscle } from './muscles';
 
-export const EXERCISES: Record<string, Exercise> = {
-  // ================= UPPER PUSH =================
-  'barbell-bench-press': {
-    id: 'barbell-bench-press',
-    name: 'Bench Press',
-    equipmentId: 'atlantis-benches',
-    gymZone: 'Barbell Room · Flat Bench (2×)',
-    muscleGroup: 'Chest · Shoulders · Triceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 120,
-    weightUnitNote: 'total barbell (incl. 45 lb bar)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 165, kini: 65 },
-    setupTips: [
-      'Use a flat barbell bench; set eyes directly under the bar and plant feet firmly.',
-      'Lower the bar with control to mid-chest (2 seconds down), then drive smoothly up without bouncing.',
-      'Keep elbows tucked ~45° from your ribs to keep shoulders healthy for golf and heavy off-season lifting.',
-    ],
-    why: {
-      leighton:
-        'Off-season upper-body strength anchor on the flat bench—builds pressing power and trail-side drive for higher clubhead speed.',
-      kini:
-        'Classic compound upper-body builder that strengthens chest, shoulders, and arms all at once.',
-    },
-    swaps: ['db-chest-press', 'incline-db-press', 'cable-chest-press', 'machine-chest-press'],
-  },
-  'db-chest-press': {
-    id: 'db-chest-press',
-    name: 'Dumbbell Chest Press',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack & Flat Bench',
-    muscleGroup: 'Chest · Shoulders · Triceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 65, kini: 25 },
-    setupTips: [
-      'Grab dumbbells from the rack (use 2.5 lb half-increments like 22.5 & 27.5 lb when available for smooth progression!).',
-      'Hold dumbbells at a comfortable 30–45° angle rather than flared straight out to the sides.',
-      'Lower until elbows dip slightly below bench level for a full stretch, then press smoothly back together.',
-    ],
-    why: {
-      leighton:
-        'Independent dumbbell pressing fixes left/right imbalances and lets your shoulders move through a natural, golf-friendly arc.',
-      kini:
-        'Calibrated right to your 25 lb dumbbells—builds balanced pushing strength and tones chest, shoulders, and triceps.',
-    },
-    swaps: ['incline-db-press', 'cable-chest-press', 'machine-chest-press', 'cybex-pec-deck'],
-  },
-  'incline-db-press': {
-    id: 'incline-db-press',
-    name: 'Incline Dumbbell Press',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Adjustable FID Bench (30°)',
-    muscleGroup: 'Upper Chest · Front Shoulders',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 55, kini: 20 },
-    setupTips: [
-      'Set an adjustable FID bench to a modest 30° incline (2nd notch—not too upright) or swap to the Incline Barbell Bench.',
-      'Keep shoulder blades tucked against the pad and drive dumbbells straight up over your upper chest.',
-      'Control the descent for 2 seconds; avoid clanking the dumbbells hard at the top.',
-    ],
-    why: {
-      leighton:
-        'Builds upper chest and shoulder stability while keeping your rotator cuffs happy during heavy off-season lifting.',
-      kini:
-        'Shapes upper chest and shoulders while improving posture—super joint-friendly and easy to set up.',
-    },
-    swaps: ['db-chest-press', 'cable-chest-press', 'machine-chest-press', 'cybex-pec-deck'],
-  },
-  'cable-chest-press': {
-    id: 'cable-chest-press',
-    name: 'Standing Split-Stance Cable Chest Press',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · Chest-Height Pulleys',
-    muscleGroup: 'Chest · Core Stability',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs per cable stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 45, kini: 20 },
-    setupTips: [
-      'Use a dual adjustable pulley crossover (or multi-station cable jungle) with D-handles at chest height.',
-      'Step into a staggered athletic split stance and brace your abs tight—no arching your lower back.',
-      'Press handles forward and slightly together in front of your chest, then return slowly under tension.',
-    ],
-    why: {
-      leighton:
-        'Combines chest strength with athletic standing core bracing—mirroring the grounded power stance of a golf swing.',
-      kini:
-        'Sculpts chest and arms while firing up your abs to stay balanced—great functional alternative when benches are full.',
-    },
-    swaps: ['db-chest-press', 'machine-chest-press', 'cybex-pec-deck', 'incline-pushups'],
-  },
-  'machine-chest-press': {
-    id: 'machine-chest-press',
-    name: 'Seated Chest Press Machine',
-    equipmentId: 'strive-cybex',
-    gymZone: 'L1 Brick Window Wall · Selectorized Row (Red Cam Dial)',
-    muscleGroup: 'Chest · Triceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 135, kini: 50 },
-    setupTips: [
-      'These selectorized machines have a red cam dial: set it to Position 2 (mid-range) for balanced tension.',
-      'Adjust the seat so handles line up with mid-chest, keep upper back flat, and press smoothly without harsh lockouts.',
-    ],
-    why: {
-      leighton:
-        'Fast, zero-setup chest strength work when flat benches are busy.',
-      kini:
-        'Guided smooth path with variable cam tension that isolates chest and arms cleanly without balancing weights.',
-    },
-    swaps: ['db-chest-press', 'cable-chest-press', 'cybex-pec-deck', 'incline-db-press'],
-  },
-  'cybex-pec-deck': {
-    id: 'cybex-pec-deck',
-    name: 'Pec Deck / Rear Delt Fly',
-    equipmentId: 'strive-cybex',
-    gymZone: 'L1 Stairwell Railing · Pec Deck / Fly Machine',
-    muscleGroup: 'Chest or Rear Shoulders · Posture',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 110, kini: 45 },
-    setupTips: [
-      'Face outward for Chest Fly (arms wide, hug a big tree); face the pad with handles flipped back for Rear Delt Fly (posture gold!).',
-      'Keep shoulders relaxed down away from your ears and pause 1 full second at the squeeze.',
-    ],
-    why: {
-      leighton:
-        'Flip it to Rear Delt Fly to bulletproof your upper back and shoulder rotation for golf longevity.',
-      kini:
-        'Effortless posture & upper-back sculptor on the pec deck / rear delt fly machine—zero setup hassle.',
-    },
-    swaps: ['cable-face-pulls', 'machine-chest-press', 'db-lateral-raises'],
-  },
-  'seated-db-shoulder-press': {
-    id: 'seated-db-shoulder-press',
-    name: 'Seated Dumbbell Shoulder Press',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack (12.5 / 15 / 17.5 lb) & Upright Bench',
-    muscleGroup: 'Shoulders · Triceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 45, kini: 15 },
-    setupTips: [
-      'Set an adjustable bench one notch shy of completely vertical (~80°) so your neck and lower back stay comfortable.',
-      'Use 15 lb and 17.5 lb half-increments when available so you can progress smoothly without huge jumps.',
-      'Keep elbows slightly forward of your shoulders and press overhead smoothly to straight arms.',
-    ],
-    why: {
-      leighton:
-        'Builds strong, resilient overhead shoulders and upper-back stability to support a full golf backswing turn.',
-      kini:
-        'Calibrated right to your 15–17.5 lb working range—tones shoulders cleanly and builds confident overhead strength.',
-    },
-    swaps: ['standing-db-overhead-press', 'db-lateral-raises', 'incline-db-press'],
-  },
-  'standing-db-overhead-press': {
-    id: 'standing-db-overhead-press',
-    name: 'Standing Dumbbell Overhead Press',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack',
-    muscleGroup: 'Shoulders · Triceps · Core',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 42.5, kini: 15 },
-    setupTips: [
-      'Stand tall with feet hip-width apart, squeeze glutes, and brace your ribs down so your lower back stays neutral.',
-      'Press dumbbells straight overhead until biceps frame your ears, then lower smoothly to shoulder height.',
-    ],
-    why: {
-      leighton:
-        'Teaches whole-body bracing from feet to fingertips while building off-season shoulder strength and thoracic extension.',
-      kini:
-        'Turns shoulder pressing into a full-body functional move that activates your core with every rep.',
-    },
-    swaps: ['seated-db-shoulder-press', 'db-lateral-raises'],
-  },
-  'db-lateral-raises': {
-    id: 'db-lateral-raises',
-    name: 'Dumbbell Lateral Raises',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack (5–50 lb)',
-    muscleGroup: 'Side Shoulders',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 20, kini: 7.5 },
-    setupTips: [
-      'Stand tall with a slight bend in elbows; raise dumbbells out to your sides slightly forward of your hips.',
-      'Stop right at shoulder height—pause half a second at the top and lower slowly for 2 seconds.',
-    ],
-    why: {
-      leighton:
-        'Strengthens shoulder stabilizers cleanly with zero joint strain.',
-      kini:
-        'Gives shoulders crisp, sculpted definition without needing heavy weight.',
-    },
-    swaps: ['seated-db-shoulder-press', 'cable-face-pulls', 'cybex-pec-deck'],
-  },
+/**
+ * Exercise library. Ids are permanent: history, preferences and GIF files point at them.
+ * Starting weights are first-time suggestions only. After one logged set, history takes over.
+ */
 
-  // ================= UPPER PULL =================
-  'chest-supported-tbar-row': {
-    id: 'chest-supported-tbar-row',
-    name: 'Chest-Supported Plate-Loaded T-Bar Row',
-    equipmentId: 'plate-loaded',
-    gymZone: 'Barbell Room · Chest-Supported Plate-Loaded T-Bar Row',
-    muscleGroup: 'Mid-Back · Lats · Rear Shoulders',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'total plates loaded (lbs)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 90, kini: 35 },
-    setupTips: [
-      'Plant feet solidly on the angled footplate and rest your sternum firmly on the chest pad (takes 100% of stress off your lower back!).',
-      'Use the neutral/medium grip to pull elbows back toward your hips, squeezing shoulder blades hard for 1 full second.',
-      'Lower all the way to a deep mid-back stretch before the next pull.',
-    ],
-    why: {
-      leighton:
-        'Lets you load your upper/mid-back seriously heavy with zero lower-back fatigue before squats, deadlifts, or golf.',
-      kini:
-        'Chest pad locks your posture in place so you feel every single rep cleanly in your upper back without straining your lower back.',
-    },
-    swaps: ['seated-cable-row', 'single-arm-db-row', 'plate-loaded-high-row'],
-  },
-  'plate-loaded-high-row': {
-    id: 'plate-loaded-high-row',
-    name: 'Plate-Loaded Overhead Lat / High Row',
-    equipmentId: 'plate-loaded',
-    gymZone: 'Barbell Room Brick Window Wall · Dual-Arm Plate-Loaded Machine',
-    muscleGroup: 'Lats · Upper Back · Unilateral Pull',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs per arm (each horn)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 70, kini: 25 },
-    setupTips: [
-      'Load equal plates on each independent arm along the brick window wall; lock the thigh pad snugly over your legs.',
-      'Pull both arms down & back smoothly (or alternate one arm at a time for extra golf-swing shoulder symmetry!).',
-      'Let the arms reach tall overhead at the top for a crisp lat stretch.',
-    ],
-    why: {
-      leighton:
-        'Independent dual-arm lat power builds balanced downward pull and lag for clubhead speed while keeping shoulders moving freely.',
-      kini:
-        'Ultra-smooth plate-loaded pull that shapes your lats and upper back cleanly whenever the cable pulldown is taken.',
-    },
-    swaps: ['lat-pulldown', 'single-arm-lat-pulldown', 'assisted-pullup-dip'],
-  },
-  'lat-pulldown': {
-    id: 'lat-pulldown',
-    name: 'Lat Pulldown Station',
-    equipmentId: 'cable-tower',
-    gymZone: 'Multi-Station Cable Jungle (Barbell Room or Machine Aisle)',
-    muscleGroup: 'Lats · Upper Back · Biceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 140, kini: 60 },
-    setupTips: [
-      'Available on both Multi-Station Cable Jungles—lock the thigh pad snugly over your legs.',
-      'Lean back very slightly (~15°), lift your chest, and pull elbows straight down toward your pockets.',
-      'Control the bar all the way back up for a full lat stretch.',
-    ],
-    why: {
-      leighton:
-        'Strong lats create downward lag and clubhead whip in the golf downswing while anchoring heavy deadlifts.',
-      kini:
-        'Calibrated right to your 60 lb working weight—tones your back, lifts posture, and balances out pushing days.',
-    },
-    swaps: ['plate-loaded-high-row', 'assisted-pullup-dip', 'single-arm-lat-pulldown', 'seated-cable-row'],
-  },
-  'assisted-pullup-dip': {
-    id: 'assisted-pullup-dip',
-    name: 'Assisted Pull-Up (or Dip) Machine',
-    equipmentId: 'assisted-pullup',
-    gymZone: 'Machine Aisle · Counterweighted Assisted Chin / Dip Tower',
-    muscleGroup: 'Lats · Upper Back · Arms · Core',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs counterweight (lower number = harder!)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 20, kini: 65 },
-    setupTips: [
-      'Remember on assisted machines: MORE weight on the pin stack gives you MORE help—reduce counterweight over time as you get stronger!',
-      'Set knees steadily on the pad, grab the wide neutral or overhand handles, and pull chest tall toward your hands.',
-      'Leighton can also flip the knee pad out of the way for strict bodyweight pull-ups or chest dips!',
-    ],
-    why: {
-      leighton:
-        'Great for strict full-range pull-ups or controlled chest dips to build off-season upper-body power.',
-      kini:
-        'Fastest, most fun way to work toward real unassisted pull-ups while sculpting your back, shoulders, and arms.',
-    },
-    swaps: ['lat-pulldown', 'plate-loaded-high-row', 'single-arm-lat-pulldown'],
-  },
-  'single-arm-lat-pulldown': {
-    id: 'single-arm-lat-pulldown',
-    name: 'Half-Kneeling Single-Arm Cable Pulldown',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · High Pulley',
-    muscleGroup: 'Lats · Core · Shoulder Mobility',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack (each arm)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 65, kini: 30 },
-    setupTips: [
-      'Attach a single D-handle to a high pulley on either cable jungle; kneel on one knee on a mat facing the cable.',
-      'Start with arm extended overhead, then rotate palm inward as you pull elbow smoothly toward your hip.',
-    ],
-    why: {
-      leighton:
-        'Opens overhead shoulder range and builds unilateral lat power—huge for keeping your trail elbow tucked in the golf swing.',
-      kini:
-        'Smooth unilateral back sculptor that fixes side-to-side imbalances and gently activates your core.',
-    },
-    swaps: ['plate-loaded-high-row', 'lat-pulldown', 'single-arm-db-row'],
-  },
-  'seated-cable-row': {
-    id: 'seated-cable-row',
-    name: 'Seated Cable Row',
-    equipmentId: 'cable-tower',
-    gymZone: 'Multi-Station Cable Jungle (Barbell Room or Machine Aisle)',
-    muscleGroup: 'Mid-Back · Rear Shoulders · Biceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 135, kini: 55 },
-    setupTips: [
-      'Plant feet on the footrests with knees slightly bent and sit tall with a proud chest.',
-      'Pull the handle to your lower ribs, squeezing shoulder blades together for 1 full second without rocking backward.',
-    ],
-    why: {
-      leighton:
-        'Builds thick mid-back posture and scapular control so you hold your spine angle cleanly through golf impact.',
-      kini:
-        'Posture powerhouse—strengthens upper and mid-back to undo desk-slouch and keep shoulders open during runs.',
-    },
-    swaps: ['chest-supported-tbar-row', 'single-arm-db-row', 'db-bent-over-row'],
-  },
-  'single-arm-db-row': {
-    id: 'single-arm-db-row',
-    name: 'Single-Arm Dumbbell Row',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack & Flat Bench',
-    muscleGroup: 'Lats · Mid-Back · Core',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs per dumbbell (each arm)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 65, kini: 25 },
-    setupTips: [
-      'Brace one hand on a flat bench with feet staggered firmly on the floor (or one knee on the bench).',
-      'Pull the dumbbell back toward your hip pocket—not straight up to your armpit—keeping your torso level.',
-    ],
-    why: {
-      leighton:
-        'Builds asymmetric pulling strength and anti-rotation core stability with heavy dumbbells.',
-      kini:
-        'Super approachable back toner that targets lats and waist stabilizers with zero machine wait.',
-    },
-    swaps: ['chest-supported-tbar-row', 'seated-cable-row', 'db-bent-over-row'],
-  },
-  'db-bent-over-row': {
-    id: 'db-bent-over-row',
-    name: 'Dumbbell Bent-Over Row',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack',
-    muscleGroup: 'Upper Back · Lats · Posterior Chain',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 45, kini: 17.5 },
-    setupTips: [
-      'Hinge hips back ~45° with a flat back and soft knees; let dumbbells hang directly under shoulders.',
-      'Pull both dumbbells toward your hips, squeeze shoulder blades for a beat, and lower under control.',
-    ],
-    why: {
-      leighton:
-        'Great cross-training hinge-and-row combo that strengthens your golf address posture under fatigue.',
-      kini:
-        'Pairs effortlessly into dumbbell circuits—tones your entire back while firing up your core and glutes.',
-    },
-    swaps: ['single-arm-db-row', 'chest-supported-tbar-row', 'seated-cable-row'],
-  },
-  'cable-face-pulls': {
-    id: 'cable-face-pulls',
-    name: 'Cable Rope Face Pulls',
-    equipmentId: 'cable-tower',
-    gymZone: 'Multi-Station Cable Jungle · Upper-Chest Pulley + Rope',
-    muscleGroup: 'Rear Delts · Rotator Cuff · Upper Back',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 50, kini: 25 },
-    setupTips: [
-      'Set the rope attachment around face height and grab with thumbs pointing back toward you.',
-      'Pull the rope apart toward your forehead/ears while rotating hands back past your shoulders; pause 1 second at the squeeze.',
-    ],
-    why: {
-      leighton:
-        'Gold-standard shoulder health & external rotation move—keeps your lead and trail shoulders bulletproof for golf.',
-      kini:
-        'Sculpts the back of your shoulders and opens your chest for effortless, tall posture.',
-    },
-    swaps: ['cybex-pec-deck', 'db-lateral-raises', 'seated-cable-row'],
-  },
-  'cable-tricep-pushdown': {
-    id: 'cable-tricep-pushdown',
-    name: 'Cable Rope Tricep Pushdowns',
-    equipmentId: 'cable-tower',
-    gymZone: 'Multi-Station Cable Jungle · High Pulley + Rope',
-    muscleGroup: 'Triceps',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 60, kini: 25 },
-    setupTips: [
-      'Pin elbows gently to your ribcage and lean forward slightly.',
-      'Press the rope down and spread the ends apart at the bottom to squeeze the back of your arms.',
-    ],
-    why: {
-      leighton:
-        'Adds lockout strength to your bench press and keeps elbows strong through golf impact.',
-      kini:
-        'Clean, targeted arm-toning move for the back of your arms—zero neck or shoulder strain.',
-    },
-    swaps: ['db-bicep-curls', 'incline-pushups'],
-  },
-  'db-bicep-curls': {
-    id: 'db-bicep-curls',
-    name: 'Dumbbell or Preacher Curls',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbells or Preacher Bench',
-    muscleGroup: 'Biceps · Forearms',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 30, kini: 12.5 },
-    setupTips: [
-      'Stand tall curling dumbbells (or grab an EZ-curl preset bar from the barbell-room rack & use the Preacher Bench!).',
-      'Keep elbows quiet at your sides and lower slowly for 2 seconds for maximum tone.',
-    ],
-    why: {
-      leighton:
-        'Balances heavy pressing and strengthens forearm/elbow tendons for long off-season golf practice.',
-      kini:
-        'Classic arm-sculpting finisher—also easy to swap onto a Seated Bicep Curl machine if preferred.',
-    },
-    swaps: ['cable-tricep-pushdown'],
-  },
+type Opts = Partial<
+  Pick<Exercise, 'range' | 'family' | 'pair' | 'eachSide' | 'load' | 'assisted' | 'alt' | 'secondary'>
+> & { type?: LoggingType; rest?: number; inc?: number };
 
-  // ================= LOWER BODY =================
-  'barbell-back-squat': {
-    id: 'barbell-back-squat',
-    name: 'Barbell Back Squat',
-    equipmentId: 'power-rack',
-    gymZone: 'Free-Weight Room · Full Power Cage / Half Rack',
-    muscleGroup: 'Quads · Glutes · Core',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 120,
-    weightUnitNote: 'total barbell (incl. 45 lb bar)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 205, kini: 75 },
-    setupTips: [
-      'Set safety pins inside the power cage just below bottom squat height; rest bar solidly across your upper traps.',
-      'Take a big breath into your belly, push knees out slightly over toes, and sit smoothly to parallel.',
-      'Drive through your whole foot—think "push the floor away" on the way up.',
-    ],
-    why: {
-      leighton:
-        'Ground-reaction force is the #1 driver of golf clubhead speed—heavy squats build explosive leg drive from the turf.',
-      kini:
-        'Full lower-body strength builder that powers up glutes, quads, and core stability.',
-    },
-    swaps: ['leg-press-45', 'db-goblet-squat', 'db-bulgarian-split-squat', 'leg-extension-machine'],
-  },
-  'leg-press-45': {
-    id: 'leg-press-45',
-    name: '45° Plate-Loaded Leg Press',
-    equipmentId: 'leg-press',
-    gymZone: 'L1 / Lower Machine Room · 45° Leg Press',
-    muscleGroup: 'Quads · Glutes · Lower Body',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'total plates loaded (lbs)',
-    incrementLbs: 10,
-    baseWeight: { leighton: 270, kini: 90 },
-    setupTips: [
-      'Place feet shoulder-width near the middle-to-upper part of the sled (higher foot placement = more glutes & hamstrings!).',
-      'Lower until knees hit ~90° while keeping your lower back glued flat against the pad—never let your tailbone curl up.',
-      'Press smoothly through mid-foot & heels without locking your knees harshly at the top.',
-    ],
-    why: {
-      leighton:
-        'Awesome heavy leg-drive builder when power racks are busy—lets you safely load your legs with zero spinal fatigue.',
-      kini:
-        'High-payoff glute & leg sculptor that feels super secure and stable—great alternative to barbell squats.',
-    },
-    swaps: ['db-goblet-squat', 'barbell-back-squat', 'db-bulgarian-split-squat', 'leg-extension-machine'],
-  },
-  'trap-bar-deadlift': {
-    id: 'trap-bar-deadlift',
-    name: 'Barbell Deadlift (Colored Bumpers)',
-    equipmentId: 'power-rack',
-    gymZone: 'Free-Weight Room · Dedicated Deadlifts Zone (Colored Bumper Plates)',
-    muscleGroup: 'Glutes · Hamstrings · Full Back · Grip',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 150,
-    weightUnitNote: 'total barbell (incl. 45 lb bar)',
-    incrementLbs: 10,
-    baseWeight: { leighton: 245, kini: 95 },
-    setupTips: [
-      'Set up in the deadlift platform or lifting bay with bumper plates; stand with mid-foot right under the bar.',
-      'Pull chest tall to take slack out of the bar, brace your abs hard, and drive feet straight through the floor.',
-      'Stand tall squeezing glutes at the top—avoid leaning far backward.',
-    ],
-    why: {
-      leighton:
-        'King of off-season athletic power—builds posterior chain strength, grip, and explosive hip extension for longer drives.',
-      kini:
-        'Builds full-body posterior strength and bulletproof hamstrings/glutes.',
-    },
-    swaps: ['barbell-rdl', 'db-rdl', 'back-extension-45', 'smith-hip-thrust'],
-  },
-  'barbell-rdl': {
-    id: 'barbell-rdl',
-    name: 'Barbell Romanian Deadlift (RDL)',
-    equipmentId: 'power-rack',
-    gymZone: 'Free-Weight Room · Lifting Bay / Preset Straight Barbells',
-    muscleGroup: 'Hamstrings · Glutes · Lower Back',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 105,
-    weightUnitNote: 'total barbell',
-    incrementLbs: 5,
-    baseWeight: { leighton: 185, kini: 65 },
-    setupTips: [
-      'Tip: Kini can grab a preset straight barbell straight off the barbell rack—zero plate loading!',
-      'Keep soft knees and glide the bar right along your thighs as you push hips straight back with a flat back.',
-      'Stop around mid-shin at a crisp hamstring stretch, then drive hips forward to stand tall.',
-    ],
-    why: {
-      leighton:
-        'Trains the exact hip-hinge posture of your golf setup while bulletproofing hamstrings and lower back.',
-      kini:
-        'Incredible hamstring and glute sculptor that also protects your legs during long 30–60 min runs.',
-    },
-    swaps: ['db-rdl', 'back-extension-45', 'seated-leg-curl', 'smith-hip-thrust'],
-  },
-  'db-rdl': {
-    id: 'db-rdl',
-    name: 'Dumbbell Romanian Deadlift (RDL)',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack',
-    muscleGroup: 'Hamstrings · Glutes',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 65, kini: 27.5 },
-    setupTips: [
-      'Grab 25, 27.5, or 30 lb dumbbells from the rack; stand tall with proud chest and soft knees.',
-      'Imagine shutting a car door behind you with your hips while sliding the dumbbells down close to your shins.',
-      'Pause at mid-shin when you feel a deep stretch in your hamstrings, then drive hips forward to stand.',
-    ],
-    why: {
-      leighton:
-        'Zero-setup hinge power that strengthens hamstrings, glutes, and hip flexibility without waiting for a rack.',
-      kini:
-        'Calibrated right to your 25–30 lb range—one of the best moves for sculpting glutes/hamstrings and keeping your running stride strong.',
-    },
-    swaps: ['barbell-rdl', 'back-extension-45', 'seated-leg-curl', 'smith-hip-thrust'],
-  },
-  'back-extension-45': {
-    id: 'back-extension-45',
-    name: '45° Back Extension (Glute & Posterior)',
-    equipmentId: 'core-stations',
-    gymZone: 'Free-Weight Room · 45° Back Extension Bench',
-    muscleGroup: 'Glutes · Hamstrings · Lower Back',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs (plate or DB hugged to chest)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 35, kini: 15 },
-    setupTips: [
-      'Adjust the thigh pad right below your hip crease so you can hinge cleanly from the hips.',
-      'GLUTE SECRET: Round your upper back slightly, turn toes out 20°, and squeeze your glutes hard to lift—don’t hyperextend past a straight line!',
-      'Hug a weight plate or dumbbell tight to your chest as you get stronger.',
-    ],
-    why: {
-      leighton:
-        'Tour-pro secret for bulletproof lower-back & glute endurance through 18 holes and heavy off-season deadlifts.',
-      kini:
-        'Insanely effective glute and hamstring sculptor on the 45° extension bench—amazing knee-friendly runner armor!',
-    },
-    swaps: ['db-rdl', 'seated-leg-curl', 'smith-hip-thrust', 'cable-glute-kickback'],
-  },
-  'smith-hip-thrust': {
-    id: 'smith-hip-thrust',
-    name: 'Smith Machine (or Bench) Hip Thrust',
-    equipmentId: 'smith-machine',
-    gymZone: 'Free-Weight Floor · Counterbalanced Angled Smith Machine + Bench',
-    muscleGroup: 'Glutes · Hamstrings',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'total plates loaded (lbs)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 140, kini: 80 },
-    setupTips: [
-      'Pull a flat bench perpendicular under the counterbalanced angled Smith machine—way faster & easier than wrestling a loose barbell!',
-      'Place a pad over your hips, rest upper back right below shoulder blades on the bench, and keep shins vertical at the top.',
-      'Keep chin tucked looking forward, drive through heels, and pause 1 full second squeezing glutes at the top.',
-    ],
-    why: {
-      leighton:
-        'Direct glute power builder—strong glutes snap your hips open in the golf downswing and protect your lower back.',
-      kini:
-        'The #1 glute builder in the gym, made super easy & smooth on a counterbalanced Smith machine—awesome for uphill running power.',
-    },
-    swaps: ['hip-thrust', 'back-extension-45', 'cable-glute-kickback', 'db-rdl'],
-  },
-  'hip-thrust': {
-    id: 'hip-thrust',
-    name: 'Barbell or Dumbbell Hip Thrust',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Flat Bench + Heavy DB / Preset Bar',
-    muscleGroup: 'Glutes · Hamstrings',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 90,
-    weightUnitNote: 'total weight (barbell or heavy DB)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 155, kini: 95 },
-    setupTips: [
-      'Rest upper back (below shoulder blades) across a flat bench; place a heavy dumbbell or preset barbell + pad across your hips.',
-      'Walk feet out so shins are vertical at the top; keep chin tucked forward and squeeze glutes for 1 full second at lockout.',
-    ],
-    why: {
-      leighton:
-        'Explosive glute hip-extension builder whenever the Smith machine is occupied.',
-      kini:
-        'Zero-wait glute staple using a flat bench and heavy dumbbells or preset bars.',
-    },
-    swaps: ['smith-hip-thrust', 'back-extension-45', 'cable-glute-kickback'],
-  },
-  'db-bulgarian-split-squat': {
-    id: 'db-bulgarian-split-squat',
-    name: 'Dumbbell Bulgarian Split Squat',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell Rack (15 / 17.5 lb) & Flat Bench',
-    muscleGroup: 'Glutes · Quads · Single-Leg Balance',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs per dumbbell (each leg)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 37.5, kini: 15 },
-    setupTips: [
-      'Stand ~2 feet in front of a bench with back laces resting lightly on the pad.',
-      'Lean torso slightly forward (~15°) to load the front glute; lower smoothly until back knee hovers near the floor.',
-      'Drive through your front mid-foot and heel. Finish all reps on one leg before switching.',
-    ],
-    why: {
-      leighton:
-        'Builds rock-solid lead-leg posting strength so you transfer every ounce of ground energy into the golf ball without swaying.',
-      kini:
-        'Calibrated right to your 15–17.5 lb working weight—sculpts glutes & quads while building single-leg stability that prevents running injuries.',
-    },
-    swaps: ['db-walking-lunges', 'leg-press-45', 'db-goblet-squat', 'alternating-reverse-lunges'],
-  },
-  'db-goblet-squat': {
-    id: 'db-goblet-squat',
-    name: 'Dumbbell Goblet Squat',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight Floor · Dumbbell / Kettlebell Rack',
-    muscleGroup: 'Quads · Glutes · Core',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 75,
-    weightUnitNote: 'lbs (1 DB or kettlebell held vertically)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 65, kini: 30 },
-    setupTips: [
-      'Cup one dumbbell or kettlebell vertically tight against your chest with elbows tucked down.',
-      'Sit smoothly between your knees keeping your chest proud and heels glued to the floor, then drive straight up.',
-    ],
-    why: {
-      leighton:
-        'Great athletic squat that opens hip mobility while letting your torso stay super upright.',
-      kini:
-        'Effortless setup, lights up quads, glutes, and deep core all at once without loading your spine.',
-    },
-    swaps: ['leg-press-45', 'barbell-back-squat', 'db-bulgarian-split-squat', 'leg-extension-machine'],
-  },
-  'seated-leg-curl': {
-    id: 'seated-leg-curl',
-    name: 'Seated Leg Curl Machine',
-    equipmentId: 'leg-press',
-    gymZone: 'L1 Machine Row · Lower-Body Selectorized Zone',
-    muscleGroup: 'Hamstrings',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 120, kini: 65 },
-    setupTips: [
-      'Line your knee joint up with the machine pivot dot and secure the lap pad snugly.',
-      'Curl smoothly all the way back, pause 1 second at the squeeze, and take 2 full seconds returning.',
-    ],
-    why: {
-      leighton:
-        'Isolates hamstrings safely after heavy squats/RDLs to keep knees balanced and athletic.',
-      kini:
-        'Shapes the back of the legs and strengthens hamstrings to keep knees feeling great on 30–60 min runs.',
-    },
-    swaps: ['back-extension-45', 'db-rdl', 'smith-hip-thrust'],
-  },
-  'leg-extension-machine': {
-    id: 'leg-extension-machine',
-    name: 'Leg Extension Machine',
-    equipmentId: 'strive-cybex',
-    gymZone: 'L1 Brick Window Wall · Selectorized Row (Red Cam Dial)',
-    muscleGroup: 'Quads',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 130, kini: 60 },
-    setupTips: [
-      'Set the red variable-cam dial to Position 2 (mid-range) and align knees with the pivot dot.',
-      'Extend smoothly to straight legs, squeeze quads for 1 beat, and lower with 2-second control.',
-    ],
-    why: {
-      leighton:
-        'Targeted quad strength and knee-tendon resilience on the Leg Extension machine.',
-      kini:
-        'Clean quad sculptor with zero lower-back fatigue—great for keeping knees bulletproof on runs.',
-    },
-    swaps: ['leg-press-45', 'db-goblet-squat', 'db-walking-lunges'],
-  },
-  'cable-glute-kickback': {
-    id: 'cable-glute-kickback',
-    name: 'Cable Glute Kickbacks',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · Low Pulley + Ankle Strap',
-    muscleGroup: 'Glutes',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs pin stack (each leg)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 35, kini: 20 },
-    setupTips: [
-      'Clip an ankle strap to the lowest pulley; face the tower and hold the frame with a slight forward lean.',
-      'Keep your core braced (no arching lower back!) and drive your heel straight back & slightly out, squeezing the glute.',
-    ],
-    why: {
-      leighton:
-        'Great glute activation and hip-extension isolation without loading your spine.',
-      kini:
-        'Pure glute finisher—keeps constant cable tension on the glutes for awesome shape and tone.',
-    },
-    swaps: ['back-extension-45', 'smith-hip-thrust', 'db-walking-lunges'],
-  },
-  'db-walking-lunges': {
-    id: 'db-walking-lunges',
-    name: 'Dumbbell Walking Lunges',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight / Open Functional Floor',
-    muscleGroup: 'Glutes · Quads · Conditioning',
-    category: 'strength',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs per dumbbell (total steps)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 35, kini: 15 },
-    setupTips: [
-      'Hold dumbbells at your sides and take smooth, medium-long strides.',
-      'Hover your back knee softly near the floor, then drive through your front heel into the next step.',
-    ],
-    why: {
-      leighton:
-        'Builds dynamic single-leg strength, hip flexor length, and athletic conditioning.',
-      kini:
-        'Sculpts legs and glutes dynamically while getting your heart rate gently elevated.',
-    },
-    swaps: ['alternating-reverse-lunges', 'db-bulgarian-split-squat', 'leg-press-45'],
-  },
+const E: Record<string, Exercise> = {};
 
-  // ================= WEIGHTED & FUNCTIONAL ABS + GOLF POWER =================
-  'hoist-ab-crunch': {
-    id: 'hoist-ab-crunch',
-    name: 'Rocking Ab Crunch Machine',
-    equipmentId: 'core-stations',
-    gymZone: 'Machine Aisle · Rocking Ab Crunch Machine (Curved Shoulder Pads)',
-    muscleGroup: 'Upper & Lower Abs (Weighted)',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 95, kini: 50 },
-    setupTips: [
-      'Sit in the rocking ab crunch machine, hook ankles under the pads, and hold the dual curved shoulder handles comfortably.',
-      'Exhale hard as you curl your ribcage smoothly down toward your hips—let the rocking seat pivot naturally so your abs do 100% of the work.',
-      'Pause 1 second at peak contraction, then return slowly for 2 seconds without letting the stack slam.',
-    ],
-    why: {
-      leighton:
-        'This rocking ab crunch machine loads your abs smoothly through a full spinal arc—builds rock-solid weighted core strength for golf torque.',
-      kini:
-        'Best weighted ab machine on the gym floor! Progressive pin-stack resistance sculpts & tones abs dramatically faster than endless floor crunches.',
-    },
-    swaps: ['weighted-cable-crunch', 'decline-weighted-crunch', 'hanging-knee-raises'],
-  },
-  'weighted-cable-crunch': {
-    id: 'weighted-cable-crunch',
-    name: 'Weighted Kneeling Cable Crunch',
-    equipmentId: 'cable-tower',
-    gymZone: 'Multi-Station Cable Jungle · High Pulley + Rope + Mat',
-    muscleGroup: 'Upper & Lower Abs (Weighted)',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack',
-    incrementLbs: 5,
-    baseWeight: { leighton: 90, kini: 45 },
-    setupTips: [
-      'Kneel on a mat facing a high pulley holding the rope ends right beside your temples/ears.',
-      'Lock hips in place—do NOT sit back on your heels. Curl ribcage down toward your pelvis like crunching an accordion.',
-      'Exhale hard at the bottom squeeze for 1 full second, then slowly uncurl.',
-    ],
-    why: {
-      leighton:
-        'Builds thick, resilient weighted abs that protect your spine and transfer rotational torque through your golf swing.',
-      kini:
-        'Top-tier weighted ab exercise for crisp definition—progressive cable load sculpts abs cleanly and pairs great with the Rocking Ab Crunch Machine.',
-    },
-    swaps: ['hoist-ab-crunch', 'decline-weighted-crunch', 'hanging-knee-raises'],
-  },
-  'decline-weighted-crunch': {
-    id: 'decline-weighted-crunch',
-    name: 'Weighted Decline Bench Crunch / Oblique Twist',
-    equipmentId: 'core-stations',
-    gymZone: 'Barbell Room · Decline Ab Bench (Dual Leg Rollers)',
-    muscleGroup: 'Full Abs · Obliques (Weighted)',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs (plate or DB held at chest)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 25, kini: 10 },
-    setupTips: [
-      'Hook legs securely into the Decline Ab Bench hugging a light plate or dumbbell to your chest.',
-      'Lower halfway back with a gently rounded spine (keep tension on your abs—never arch!), then curl up with an optional controlled side twist.',
-    ],
-    why: {
-      leighton:
-        'Weighted eccentric ab strength + controlled oblique rotation right inside the barbell room.',
-      kini:
-        'Awesome weighted ab finisher when the ab crunch machine or cables are busy—super effective for waistline tone.',
-    },
-    swaps: ['hoist-ab-crunch', 'weighted-cable-crunch', 'weighted-dead-bugs'],
-  },
-  'hanging-knee-raises': {
-    id: 'hanging-knee-raises',
-    name: 'Captain’s Chair VKR / Hanging Knee & Leg Raises',
-    equipmentId: 'core-stations',
-    gymZone: 'L1 Across Stairwell · Captain’s Chair VKR (or Power Rack Pull-Up Rig)',
-    muscleGroup: 'Lower Abs · Hip Flexors',
-    category: 'core',
-    loggingType: 'bodyweight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'bodyweight (pin light DB between feet to progress)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 0, kini: 0 },
-    setupTips: [
-      'Use a Captain’s Chair Vertical Knee Raise (VKR) frame so your forearms stay supported (zero grip fatigue!).',
-      'Press your lower back into the pad, tuck your tailbone under, and curl knees (or straight legs for Leighton) up toward your chest.',
-      'Lower slowly for 2 seconds to stop any swinging before the next rep.',
-    ],
-    why: {
-      leighton:
-        'Builds serious lower-ab and hip-flexor control—go straight-leg raises on the VKR or hang from the pull-up rig for extra grip work.',
-      kini:
-        'Using a Captain’s Chair VKR targets your lower abs cleanly with zero hand/grip fatigue—curling your pelvis up at the top is the magic cue!',
-    },
-    swaps: ['weighted-dead-bugs', 'hoist-ab-crunch', 'weighted-cable-crunch', 'db-plank-pull-throughs'],
-  },
-  'med-ball-rotational-slam': {
-    id: 'med-ball-rotational-slam',
-    name: 'Medicine Ball Rotational Power Slams / Throws',
-    equipmentId: 'turf-mat',
-    gymZone: 'Functional / TRX Studio · Medicine & Slam Balls',
-    muscleGroup: 'Golf Clubhead Speed · Obliques · Hips',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs medicine/slam ball (reps each side)',
-    incrementLbs: 2,
-    baseWeight: { leighton: 12, kini: 8 },
-    setupTips: [
-      'Grab a 10–14 lb medicine/slam ball from the functional studio (go light enough to move FAST—speed is the whole goal!).',
-      'Stand sideways in your golf posture, coil back into your trail hip, then fire your hips first and slam/scoop explosively to the floor or wall.',
-      'Reset cleanly for 1 beat between each explosive rep—complete both sides evenly.',
-    ],
-    why: {
-      leighton:
-        'The #1 off-season exercise for adding real mph to your golf clubhead speed—trains true ground-up rotational velocity with studio med balls.',
-      kini:
-        'Fun, stress-relieving athletic power move that fires up your obliques, hips, and whole core.',
-    },
-    swaps: ['low-to-high-cable-lift', 'cable-golf-chops', 'cable-pallof-press'],
-  },
-  'cable-golf-chops': {
-    id: 'cable-golf-chops',
-    name: 'High-to-Low Cable Woodchops',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · High Pulley + D-Handle',
-    muscleGroup: 'Obliques · Rotational Core · Golf Power',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack (each side)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 50, kini: 22.5 },
-    setupTips: [
-      'Stand sideways to a high cable pulley with feet wider than shoulder width and arms fairly straight.',
-      'Rotate from your hips and ribcage—NOT just pulling with your arms—driving the handle diagonally down across your body.',
-      'For Leighton: explode crisply on the downswing chop, then control the return slowly.',
-    ],
-    why: {
-      leighton:
-        'Directly trains downswing rotational speed and X-factor separation between hips and torso for extra yards off the tee.',
-      kini:
-        'Sculpts your obliques and waist-cinching rotational muscles functionally while standing—feels athletic and energizing.',
-    },
-    swaps: ['low-to-high-cable-lift', 'med-ball-rotational-slam', 'cable-pallof-press', 'db-suitcase-carry'],
-  },
-  'low-to-high-cable-lift': {
-    id: 'low-to-high-cable-lift',
-    name: 'Explosive Low-to-High Cable Rotational Lift',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · Low Pulley + D-Handle',
-    muscleGroup: 'Obliques · Hips · Thoracic Rotation',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 60,
-    weightUnitNote: 'lbs pin stack (each side)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 45, kini: 20 },
-    setupTips: [
-      'Set the pulley near the bottom; stand sideways in an athletic stance (or half-kneeling for extra core focus).',
-      'Start low by your outside hip, then drive through your trail hip and rotate cleanly upward across your chest to finish high.',
-      'Keep both arms extended smoothly and pivot your back foot naturally.',
-    ],
-    why: {
-      leighton:
-        'Pure clubhead-speed builder—trains explosive hip-to-ribcage follow-through and thoracic mobility on both sides.',
-      kini:
-        'Carves diagonal obliques and connects your hips to your upper body for functional, toned core strength.',
-    },
-    swaps: ['med-ball-rotational-slam', 'cable-golf-chops', 'cable-pallof-press'],
-  },
-  'cable-pallof-press': {
-    id: 'cable-pallof-press',
-    name: 'Cable Pallof Press (Anti-Rotation Core)',
-    equipmentId: 'cable-tower',
-    gymZone: 'Cable Crossover / Multi-Station Jungle · Chest-Height Pulley',
-    muscleGroup: 'Deep Core · Obliques · Spine Stability',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs pin stack (each side)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 40, kini: 20 },
-    setupTips: [
-      'Stand sideways to a chest-height cable with D-handle held at the center of your sternum; step out until there is firm tension.',
-      'Press hands straight out in front of your chest, resisting the cable’s urge to twist you back.',
-      'Hold 2 full seconds with arms extended, pull back to chest, and repeat on both sides.',
-    ],
-    why: {
-      leighton:
-        'Teaches your core to brake and stabilize against high rotational forces—crucial for golf consistency and back longevity.',
-      kini:
-        'Activates your deep transverse abs (nature’s corset) for functional waist toning and rock-solid running posture.',
-    },
-    swaps: ['db-suitcase-carry', 'weighted-dead-bugs', 'cable-golf-chops'],
-  },
-  'weighted-dead-bugs': {
-    id: 'weighted-dead-bugs',
-    name: 'Weighted Dumbbell Dead Bugs',
-    equipmentId: 'turf-mat',
-    gymZone: 'Functional Studio / Mat Area + Dumbbell',
-    muscleGroup: 'Deep Core · Lower Abs',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs (1 DB held overhead)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 25, kini: 12.5 },
-    setupTips: [
-      'Lie on your back holding one dumbbell straight up over your chest with knees bent 90° above your hips.',
-      'Press your lower back firmly into the mat—zero gap underneath.',
-      'Slowly extend one leg low toward the floor while reaching the dumbbell slightly back; exhale and return without letting your back arch.',
-    ],
-    why: {
-      leighton:
-        'Bulletproofs deep spinal bracing while teaching hips to move independently from your lower back.',
-      kini:
-        'Deep, flat-stomach core toner—adding a dumbbell overhead makes every slow rep light up your entire midsection.',
-    },
-    swaps: ['hoist-ab-crunch', 'weighted-cable-crunch', 'db-plank-pull-throughs', 'hanging-knee-raises'],
-  },
-  'db-plank-pull-throughs': {
-    id: 'db-plank-pull-throughs',
-    name: 'Dumbbell Plank Pull-Throughs',
-    equipmentId: 'turf-mat',
-    gymZone: 'Functional Studio / Mat Area + Dumbbell',
-    muscleGroup: 'Full Core · Obliques · Shoulders',
-    category: 'core',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs (1 dumbbell · total pulls)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 35, kini: 15 },
-    setupTips: [
-      'Set up in a strong high plank with feet wider than hip-width and one dumbbell resting just outside your left hand.',
-      'Reach your right hand underneath your body, grab the dumbbell, and drag it smoothly across to your right side.',
-      'Keep hips frozen parallel to the floor—imagine balancing a cup of coffee on your lower back!',
-    ],
-    why: {
-      leighton:
-        'Elite anti-rotation weighted core work—trains rock-solid trunk stability and shoulder endurance.',
-      kini:
-        'Functional ab-toning powerhouse that fires up your entire core, obliques, and arms without doing a single sit-up.',
-    },
-    swaps: ['weighted-dead-bugs', 'hoist-ab-crunch', 'db-suitcase-carry'],
-  },
-  'db-suitcase-carry': {
-    id: 'db-suitcase-carry',
-    name: 'Single-Arm Kettlebell / Dumbbell Suitcase Carry',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight / Functional Floor · Kettlebells or Dumbbells',
-    muscleGroup: 'Obliques · Deep Core · Grip',
-    category: 'core',
-    loggingType: 'weight_time',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs (1 KB/DB · seconds per side)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 65, kini: 30 },
-    setupTips: [
-      'Hold one heavy cast-iron kettlebell or dumbbell in ONE hand only (like carrying a heavy suitcase).',
-      'Stand completely tall—resist leaning toward or away from the weight—and walk slowly and deliberately for the target seconds.',
-      'Switch hands and repeat on the other side.',
-    ],
-    why: {
-      leighton:
-        'Heavy lateral core bracing + grip strength—prevents side-bend breakdown in your golf swing.',
-      kini:
-        'Secret weapon for sculpting your waist and obliques functionally while strengthening hips for long runs.',
-    },
-    swaps: ['cable-pallof-press', 'cable-golf-chops', 'db-plank-pull-throughs'],
-  },
+function add(
+  id: string,
+  name: string,
+  equipmentId: string,
+  primary: Muscle[],
+  start: [leighton: number, kini: number],
+  opts: Opts,
+  cues: string[]
+): void {
+  E[id] = {
+    id,
+    name,
+    equipmentId,
+    primary,
+    secondary: opts.secondary ?? [],
+    type: opts.type ?? 'weight_reps',
+    rest: opts.rest ?? 75,
+    inc: opts.inc ?? 5,
+    start: { leighton: start[0], kini: start[1] },
+    cues,
+    range: opts.range,
+    family: opts.family,
+    pair: opts.pair,
+    eachSide: opts.eachSide,
+    load: opts.load,
+    assisted: opts.assisted,
+    alt: opts.alt,
+  };
+}
 
-  // ================= DB & BODYWEIGHT CROSS-TRAINING =================
-  'db-goblet-squat-press': {
-    id: 'db-goblet-squat-press',
-    name: 'Dumbbell Squat to Overhead Press',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight / Functional Studio · Dumbbells',
-    muscleGroup: 'Full Body · Quads · Glutes · Shoulders',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs per dumbbell',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 35, kini: 12.5 },
-    setupTips: [
-      'Hold dumbbells at shoulder height, sit smoothly into a controlled squat, then use leg drive to press straight overhead.',
-      'Move with a steady, athletic rhythm—exhale as you press up.',
-    ],
-    why: {
-      leighton:
-        'Links lower-body leg drive directly into upper-body speed—great conditioning without heavy sleds or assault bikes.',
-      kini:
-        'Heart-pumping full-body cross-training staple that tones legs, glutes, shoulders, and abs in one fluid motion.',
-    },
-    swaps: ['single-arm-db-thruster', 'db-goblet-squat'],
-  },
-  'single-arm-db-thruster': {
-    id: 'single-arm-db-thruster',
-    name: 'Single-Arm Dumbbell Thrusters',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight / Functional Studio',
-    muscleGroup: 'Full Body · Rotational Core · Legs',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs (1 DB · reps each arm)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 40, kini: 15 },
-    setupTips: [
-      'Rack one dumbbell at your right shoulder with free arm out slightly for balance.',
-      'Drop into a crisp squat, then explode upward driving the dumbbell overhead in one connected motion.',
-    ],
-    why: {
-      leighton:
-        'Explosive unilateral ground-to-sky power—mimics driving off the ground for faster golf clubhead speed.',
-      kini:
-        'Fun, dynamic cross-training move that spikes your heart rate and challenges your core to stay centered.',
-    },
-    swaps: ['db-goblet-squat-press', 'db-goblet-squat'],
-  },
-  'goblet-cossack-squat': {
-    id: 'goblet-cossack-squat',
-    name: 'Goblet Cossack Squats (Lateral Mobility)',
-    equipmentId: 'dumbbells',
-    gymZone: 'Functional Studio / Open Floor + Light DB or Kettlebell',
-    muscleGroup: 'Hips · Inner Thighs · Glutes · Mobility',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs (1 DB/KB · total alternating reps)',
-    incrementLbs: 5,
-    baseWeight: { leighton: 25, kini: 12.5 },
-    setupTips: [
-      'Take a wide stance holding a light dumbbell or kettlebell at your chest as a counterbalance.',
-      'Shift your hips sideways and sink down over your right heel while keeping your left leg straight (toes can point up).',
-      'Push smoothly back to center and alternate sides—focus on smooth depth and hip mobility.',
-    ],
-    why: {
-      leighton:
-        'Game-changer for golf hip mobility and lateral weight shift—unlocks deeper hip turn without losing posture.',
-      kini:
-        'Tones inner thighs and glutes while opening up tight runner hips.',
-    },
-    swaps: ['alternating-reverse-lunges', 'db-goblet-squat'],
-  },
-  'alternating-reverse-lunges': {
-    id: 'alternating-reverse-lunges',
-    name: 'Dumbbell Alternating Reverse Lunges',
-    equipmentId: 'dumbbells',
-    gymZone: 'Main Free-Weight / Functional Studio',
-    muscleGroup: 'Glutes · Quads · Balance',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs per dumbbell (total reps)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 35, kini: 15 },
-    setupTips: [
-      'Hold dumbbells by your sides, step smoothly backward into a controlled lunge, and lightly hover your back knee.',
-      'Drive through your front foot to stand tall, then switch legs.',
-    ],
-    why: {
-      leighton:
-        'Knee-friendly single-leg conditioning that keeps hips strong and balanced.',
-      kini:
-        'Ultra-smooth circuit staple—easy on the knees while sculpting glutes and keeping your heart rate up.',
-    },
-    swaps: ['db-walking-lunges', 'db-goblet-squat'],
-  },
-  'incline-pushups': {
-    id: 'incline-pushups',
-    name: 'Push-Ups (Floor, Bench, or TRX)',
-    equipmentId: 'turf-mat',
-    gymZone: 'Functional Studio · Floor, Bench, or Wall-Mounted TRX',
-    muscleGroup: 'Chest · Arms · Core',
-    category: 'crosstraining',
-    loggingType: 'bodyweight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'bodyweight',
-    incrementLbs: 0,
-    baseWeight: { leighton: 0, kini: 0 },
-    setupTips: [
-      'Keep a straight line from head to heels—glutes and abs gently braced.',
-      'Lower chest with control to the floor, a sturdy bench edge, or wall-mounted TRX straps for an extra core burn!',
-    ],
-    why: {
-      leighton:
-        'Great bodyweight upper-body & plank endurance finisher in cross-training circuits.',
-      kini:
-        'Sculpts chest, shoulders, arms, and abs simultaneously—use a bench edge or TRX straps whenever you want crisp full depth.',
-    },
-    swaps: ['db-chest-press', 'cable-chest-press'],
-  },
-  'db-renegade-rows': {
-    id: 'db-renegade-rows',
-    name: 'Dumbbell Renegade Rows',
-    equipmentId: 'dumbbells',
-    gymZone: 'Functional Studio / Mat Area · Dumbbells',
-    muscleGroup: 'Back · Core · Shoulders',
-    category: 'crosstraining',
-    loggingType: 'weight_reps',
-    defaultRestSeconds: 45,
-    weightUnitNote: 'lbs per dumbbell (total alternating rows)',
-    incrementLbs: 2.5,
-    baseWeight: { leighton: 35, kini: 15 },
-    setupTips: [
-      'Start in a strong high plank with feet set wider than your hips (if using round dumbbells, brace your supporting hand firmly on the floor/mat next to the DB for rock-solid wrist safety!).',
-      'Row one dumbbell to your hip while keeping hips completely squared without twisting.',
-    ],
-    why: {
-      leighton:
-        'Brutal, efficient upper-back + anti-rotation core circuit combo.',
-      kini:
-        'Double-duty toning move that hits back, arms, and deep abs all in one circuit station.',
-    },
-    swaps: ['db-bent-over-row', 'db-plank-pull-throughs'],
-  },
+const BW: Opts = { type: 'bodyweight_reps', inc: 0 };
+const DB: Opts = { pair: true, inc: 2.5 };
 
-  // ================= EASY STEADY CARDIO & RUNNING =================
-  'easy-steady-run': {
-    id: 'easy-steady-run',
-    name: 'Easy Steady Run',
-    equipmentId: 'treadmill',
-    gymZone: 'Cardio Area · Treadmills (or Outdoor)',
-    muscleGroup: 'Aerobic Base · Endurance · Recovery',
-    category: 'cardio',
-    loggingType: 'cardio_run',
-    defaultRestSeconds: 0,
-    weightUnitNote: 'minutes & miles (easy conversational pace)',
-    incrementLbs: 0,
-    baseWeight: { leighton: 0, kini: 0 },
-    setupTips: [
-      'Keep this purely easy & steady—no stressful intervals! You should be able to speak in full sentences the whole time.',
-      'Inside the gym, hop on a treadmill at a gentle 1% incline.',
-      'Running outdoors? McCarren Park loop or East River Waterfront (Domino Park → Greenpoint) are flat, scenic options.',
-    ],
-    why: {
-      leighton:
-        'Just 1 easy run per week builds heart health and 18-hole walking stamina without eating into your heavy off-season strength.',
-      kini:
-        'Tailored to your 9:45/mi half-marathon engine—cruise comfortably around ~10:15–10:45/mi for 30–60 mins to build effortless endurance.',
-    },
-    swaps: ['steady-stair-elliptical'],
-  },
-  'steady-stair-elliptical': {
-    id: 'steady-stair-elliptical',
-    name: 'Easy Steady Cardio (Stair Climber / Elliptical / Rower)',
-    equipmentId: 'stair-elliptical',
-    gymZone: 'Cardio Deck · Stair Climbers, Ellipticals, or L1 Indoor Rowers',
-    muscleGroup: 'Aerobic Conditioning · Glutes · Low-Impact',
-    category: 'cardio',
-    loggingType: 'cardio_steady',
-    defaultRestSeconds: 0,
-    weightUnitNote: 'minutes (steady Zone-2 effort)',
-    incrementLbs: 0,
-    baseWeight: { leighton: 0, kini: 0 },
-    setupTips: [
-      'Pick whichever cardio piece feels best today: Stair Climber (light hands, stand tall!), Elliptical, Incline Treadmill Walk, or easy Indoor Rower.',
-      'Stay in a smooth, steady Zone-2 rhythm where you’re lightly sweating but never gasping.',
-    ],
-    why: {
-      leighton:
-        'Low-impact conditioning that flushes out leg soreness without beating up your joints.',
-      kini:
-        'Adds extra aerobic conditioning & glute endurance alongside your 1 weekly run—super gentle on your legs.',
-    },
-    swaps: ['easy-steady-run'],
-  },
-};
+// ===================== Chest =====================
+add('barbell-bench-press', 'Bench Press (Barbell)', 'atlantis-benches', ['chest'], [165, 65],
+  { secondary: ['front-delts', 'triceps'], rest: 120, load: 'barbell', family: 'flat-press', alt: { kini: 'machine-chest-press' } }, [
+    'Eyes under the bar, feet flat, shoulder blades pulled together.',
+    'Lower for two seconds to mid-chest, elbows about 45 degrees from your ribs.',
+    'Press up and slightly back. No bounce off the chest.',
+  ]);
+add('incline-barbell-press', 'Incline Bench Press (Barbell)', 'atlantis-benches', ['chest'], [135, 55],
+  { secondary: ['front-delts', 'triceps'], rest: 120, load: 'barbell', family: 'incline-press', alt: { kini: 'incline-db-press' } }, [
+    'Keep your upper back tight against the incline pad.',
+    'Lower the bar to the top of your chest, just below the collarbone.',
+    'Press straight up over your shoulders.',
+  ]);
+add('db-chest-press', 'Bench Press (Dumbbell)', 'dumbbells', ['chest'], [65, 25],
+  { ...DB, secondary: ['front-delts', 'triceps'], rest: 90, family: 'flat-press' }, [
+    'Start with the dumbbells over your shoulders, palms turned slightly in.',
+    'Lower until your elbows dip just below the bench.',
+    'Press up and together without clanking them at the top.',
+  ]);
+add('incline-db-press', 'Incline Bench Press (Dumbbell)', 'dumbbells', ['chest'], [55, 20],
+  { ...DB, secondary: ['front-delts', 'triceps'], rest: 90, family: 'incline-press' }, [
+    'Set the bench to a low incline, about 30 degrees.',
+    'Shoulder blades down and back on the pad.',
+    'Lower for two seconds, then press over your upper chest.',
+  ]);
+add('machine-chest-press', 'Chest Press (Machine)', 'strive-cybex', ['chest'], [135, 50],
+  { secondary: ['front-delts', 'triceps'], rest: 90, family: 'flat-press' }, [
+    'Set the seat so the handles line up with mid-chest.',
+    'Press without locking your elbows hard.',
+    'Return slowly until you feel a stretch across the chest.',
+  ]);
+add('smith-incline-press', 'Incline Press (Smith Machine)', 'smith-machine', ['chest'], [90, 30],
+  { secondary: ['front-delts', 'triceps'], rest: 90, load: 'smith', family: 'incline-press' }, [
+    'Bench at a low incline, bar path ending at your upper chest.',
+    'Unlock the bar, lower under control, pause for a beat.',
+    'Press up and re-rack with a wrist turn.',
+  ]);
+add('cable-chest-press', 'Chest Press (Cable)', 'cable-tower', ['chest'], [45, 20],
+  { secondary: ['front-delts', 'triceps', 'abs'], rest: 75, family: 'flat-press' }, [
+    'Handles at chest height, one foot forward for balance.',
+    'Brace your stomach and press both hands forward.',
+    'Let the handles come back until your elbows reach your sides.',
+  ]);
+add('cybex-pec-deck', 'Chest Fly (Machine)', 'strive-cybex', ['chest'], [110, 45],
+  { rest: 60, family: 'fly' }, [
+    'Handles at chest height, slight bend in the elbows.',
+    'Squeeze your chest to bring the handles together.',
+    'Open slowly and stop when you feel a stretch.',
+  ]);
+add('cable-fly', 'Chest Fly (Cable)', 'cable-tower', ['chest'], [25, 10],
+  { secondary: ['front-delts'], rest: 60, family: 'fly' }, [
+    'Pulleys at shoulder height, step forward into a split stance.',
+    'Hug a big barrel: soft elbows, hands meeting in front of your chest.',
+    'Resist on the way back. Shoulders stay down.',
+  ]);
+add('incline-db-fly', 'Incline Fly (Dumbbell)', 'dumbbells', ['chest'], [25, 10],
+  { ...DB, rest: 60, family: 'fly' }, [
+    'Low incline, palms facing each other above your chest.',
+    'Open your arms wide with a fixed, slight elbow bend.',
+    'Stop level with the bench, then squeeze back up.',
+  ]);
+add('assisted-dip', 'Chest Dip (Assisted)', 'assisted-pullup', ['chest', 'triceps'], [20, 65],
+  { secondary: ['front-delts'], rest: 90, assisted: true, family: 'dip' }, [
+    'Knees on the pad, lean your torso slightly forward.',
+    'Lower until your upper arms are level with the floor.',
+    'Push up without shrugging. Less assistance means harder.',
+  ]);
+add('incline-pushups', 'Push Up', 'turf-mat', ['chest'], [0, 0],
+  { range: [10, 15], ...BW, secondary: ['triceps', 'front-delts', 'abs'], rest: 60, family: 'pushup' }, [
+    'Straight line from head to heels, hands just wider than shoulders.',
+    'Lower your chest to the floor, or use a bench to make it easier.',
+    'Push the floor away and squeeze your glutes.',
+  ]);
+
+// ===================== Shoulders =====================
+add('seated-db-shoulder-press', 'Seated Shoulder Press (Dumbbell)', 'dumbbells', ['front-delts', 'side-delts'], [45, 15],
+  { ...DB, secondary: ['triceps'], rest: 90, family: 'ohp' }, [
+    'Back against the upright bench, ribs down.',
+    'Start at ear height, elbows slightly in front of your body.',
+    'Press up without arching your lower back.',
+  ]);
+add('standing-db-overhead-press', 'Overhead Press (Dumbbell)', 'dumbbells', ['front-delts', 'side-delts'], [40, 15],
+  { ...DB, secondary: ['triceps', 'abs'], rest: 90, family: 'ohp' }, [
+    'Feet hip-width, glutes and stomach tight.',
+    'Press overhead until your arms are by your ears.',
+    'Lower to your shoulders with control.',
+  ]);
+add('barbell-overhead-press', 'Overhead Press (Barbell)', 'power-rack', ['front-delts', 'side-delts'], [95, 45],
+  { secondary: ['triceps', 'abs'], rest: 120, load: 'barbell', family: 'ohp', alt: { kini: 'standing-db-overhead-press' } }, [
+    'Bar on your front shoulders, hands just outside them.',
+    'Move your head back, press up, then push your head through.',
+    'Squeeze your glutes so your back does not arch.',
+  ]);
+add('machine-shoulder-press', 'Shoulder Press (Machine)', 'strive-cybex', ['front-delts', 'side-delts'], [90, 30],
+  { secondary: ['triceps'], rest: 90, family: 'ohp' }, [
+    'Seat height so the handles start at your shoulders.',
+    'Press up smoothly, stop just short of locking out.',
+    'Lower until your elbows are at a right angle.',
+  ]);
+add('arnold-press', 'Arnold Press (Dumbbell)', 'dumbbells', ['front-delts', 'side-delts'], [35, 12.5],
+  { ...DB, secondary: ['triceps'], rest: 90, family: 'ohp' }, [
+    'Start with palms facing you at chin height.',
+    'Rotate your palms forward as you press up.',
+    'Reverse the turn on the way down.',
+  ]);
+add('db-lateral-raises', 'Lateral Raise (Dumbbell)', 'dumbbells', ['side-delts'], [20, 7.5],
+  { ...DB, rest: 60, family: 'lateral' }, [
+    'Slight lean forward, soft elbows.',
+    'Raise out to the sides until your hands reach shoulder height.',
+    'Lower for two seconds. No swinging.',
+  ]);
+add('cable-lateral-raise', 'Lateral Raise (Cable)', 'cable-tower', ['side-delts'], [10, 5],
+  { rest: 60, eachSide: true, family: 'lateral' }, [
+    'Pulley at the bottom, cable running behind you.',
+    'Raise one arm out to shoulder height.',
+    'Keep tension the whole way down.',
+  ]);
+add('lean-away-lateral-raise', 'Leaning Lateral Raise (Dumbbell)', 'dumbbells', ['side-delts'], [15, 7.5],
+  { inc: 2.5, rest: 60, eachSide: true, family: 'lateral' }, [
+    'Hold a rack with one hand and lean away from it.',
+    'Raise the free arm to shoulder height.',
+    'Lower slowly past the point where it feels heavy.',
+  ]);
+add('cable-upright-row', 'Upright Row (Cable)', 'cable-tower', ['side-delts', 'traps'], [60, 25],
+  { secondary: ['biceps'], rest: 60, family: 'upright-row' }, [
+    'Rope on the low pulley, hands shoulder-width.',
+    'Lead with your elbows and stop at chest height.',
+    'Lower slowly. If your shoulders pinch, go lighter and lower.',
+  ]);
+add('cable-face-pulls', 'Face Pull (Cable)', 'cable-tower', ['rear-delts', 'upper-back'], [50, 25],
+  { rest: 60, family: 'face-pull' }, [
+    'Rope at face height, thumbs pointing back.',
+    'Pull toward your forehead and split the rope apart.',
+    'Hold for a second with elbows high.',
+  ]);
+add('reverse-pec-deck', 'Reverse Fly (Machine)', 'strive-cybex', ['rear-delts'], [80, 30],
+  { secondary: ['upper-back'], rest: 60, family: 'rear-fly' }, [
+    'Chest against the pad, handles at shoulder height.',
+    'Open your arms wide and squeeze the backs of your shoulders.',
+    'Return slowly without letting the stack touch.',
+  ]);
+add('rear-delt-raise', 'Rear Delt Raise (Dumbbell)', 'dumbbells', ['rear-delts'], [17.5, 7.5],
+  { ...DB, secondary: ['upper-back'], rest: 60, family: 'rear-fly' }, [
+    'Hinge at the hips until your chest nearly faces the floor.',
+    'Raise the dumbbells out wide, thumbs slightly down.',
+    'Keep your neck long and your back still.',
+  ]);
+add('cable-rear-delt-fly', 'Rear Delt Fly (Cable)', 'cable-tower', ['rear-delts'], [15, 5],
+  { secondary: ['upper-back'], rest: 60, family: 'rear-fly' }, [
+    'Pulleys at shoulder height, grab the opposite cables without handles.',
+    'Pull your arms apart until they are straight out to the sides.',
+    'Control the return until your hands cross.',
+  ]);
+
+// ===================== Triceps =====================
+add('cable-tricep-pushdown', 'Triceps Pushdown (Rope)', 'cable-tower', ['triceps'], [60, 25],
+  { rest: 60, family: 'pushdown' }, [
+    'Elbows pinned to your sides.',
+    'Push down and spread the rope at the bottom.',
+    'Come up only until your forearms are level.',
+  ]);
+add('straight-bar-pushdown', 'Triceps Pushdown (Bar)', 'cable-tower', ['triceps'], [65, 25],
+  { rest: 60, family: 'pushdown' }, [
+    'Overhand grip, shoulders down.',
+    'Press the bar to your thighs and lock out.',
+    'Only your forearms move.',
+  ]);
+add('overhead-cable-extension', 'Overhead Triceps Extension (Cable)', 'cable-tower', ['triceps'], [50, 20],
+  { rest: 60, family: 'overhead-ext' }, [
+    'Rope from a low or mid pulley, face away from the stack.',
+    'Elbows by your ears, hands behind your head.',
+    'Extend forward and up without flaring your elbows.',
+  ]);
+add('db-overhead-extension', 'Overhead Triceps Extension (Dumbbell)', 'dumbbells', ['triceps'], [50, 20],
+  { inc: 5, rest: 60, family: 'overhead-ext' }, [
+    'Hold one dumbbell with both hands overhead.',
+    'Lower it behind your head until you feel a stretch.',
+    'Press up, keeping your elbows pointed forward.',
+  ]);
+add('skull-crusher', 'Skullcrusher (Dumbbell)', 'dumbbells', ['triceps'], [25, 10],
+  { ...DB, rest: 60, family: 'skullcrusher' }, [
+    'Lie on a flat bench, arms straight over your shoulders.',
+    'Bend only at the elbows and lower beside your head.',
+    'Extend back up. Upper arms stay still.',
+  ]);
+add('close-grip-bench', 'Close Grip Bench Press (Barbell)', 'atlantis-benches', ['triceps'], [135, 55],
+  { secondary: ['chest', 'front-delts'], rest: 90, load: 'barbell', family: 'close-press', alt: { kini: 'skull-crusher' } }, [
+    'Hands shoulder-width, not narrower.',
+    'Tuck your elbows and touch your lower chest.',
+    'Drive up by straightening your arms.',
+  ]);
+add('tricep-kickback', 'Triceps Kickback (Dumbbell)', 'dumbbells', ['triceps'], [20, 7.5],
+  { ...DB, rest: 45, family: 'kickback' }, [
+    'Hinge forward, upper arms level with your torso.',
+    'Straighten your arms and squeeze for a second.',
+    'Lower only the forearms.',
+  ]);
+add('bench-dip', 'Bench Dip', 'dumbbells', ['triceps'], [0, 0],
+  { range: [10, 15], ...BW, secondary: ['chest', 'front-delts'], rest: 60, family: 'dip' }, [
+    'Hands on the bench edge, fingers forward, hips close to it.',
+    'Lower until your elbows reach a right angle.',
+    'Straighten your legs to make it harder.',
+  ]);
+
+// ===================== Back =====================
+add('chest-supported-tbar-row', 'T-Bar Row (Chest Supported)', 'plate-loaded', ['upper-back', 'lats'], [90, 35],
+  { secondary: ['rear-delts', 'biceps'], rest: 90, load: 'sled', family: 'row' }, [
+    'Chest stays on the pad for every rep.',
+    'Pull your elbows back and squeeze your shoulder blades.',
+    'Lower until your arms are straight.',
+  ]);
+add('seated-cable-row', 'Seated Row (Cable)', 'cable-tower', ['upper-back', 'lats'], [135, 55],
+  { secondary: ['biceps', 'rear-delts'], rest: 90, family: 'row' }, [
+    'Sit tall with a slight bend in your knees.',
+    'Pull the handle to your belly button.',
+    'Reach forward at the end without rounding your lower back.',
+  ]);
+add('barbell-row', 'Bent Over Row (Barbell)', 'power-rack', ['upper-back', 'lats'], [135, 55],
+  { secondary: ['rear-delts', 'biceps', 'lower-back'], rest: 105, load: 'barbell', family: 'row', alt: { kini: 'db-bent-over-row' } }, [
+    'Hinge to about 45 degrees with a flat back.',
+    'Pull the bar to your lower ribs.',
+    'Lower with control. If you have to jerk, drop the weight.',
+  ]);
+add('machine-row', 'Seated Row (Machine)', 'strive-cybex', ['upper-back', 'lats'], [120, 50],
+  { secondary: ['biceps', 'rear-delts'], rest: 90, family: 'row' }, [
+    'Chest on the pad, seat set so you pull to your ribs.',
+    'Drive your elbows straight back.',
+    'Pause, then let your shoulders stretch forward.',
+  ]);
+add('db-bent-over-row', 'Bent Over Row (Dumbbell)', 'dumbbells', ['upper-back', 'lats'], [45, 17.5],
+  { ...DB, secondary: ['rear-delts', 'biceps', 'lower-back'], rest: 75, family: 'row-db' }, [
+    'Hinge at the hips, back flat, knees soft.',
+    'Row the dumbbells to your hips.',
+    'Lower all the way without losing your flat back.',
+  ]);
+add('chest-supported-db-row', 'Incline Row (Dumbbell)', 'dumbbells', ['upper-back', 'lats'], [45, 17.5],
+  { ...DB, secondary: ['rear-delts', 'biceps'], rest: 75, family: 'row-db' }, [
+    'Lie chest-down on a low incline bench.',
+    'Row both dumbbells toward your hips.',
+    'Squeeze for a second at the top.',
+  ]);
+add('single-arm-db-row', 'Single Arm Row (Dumbbell)', 'dumbbells', ['lats', 'upper-back'], [65, 25],
+  { inc: 2.5, secondary: ['biceps', 'rear-delts'], rest: 75, eachSide: true, family: 'row-1arm' }, [
+    'One hand and knee on the bench, back flat.',
+    'Pull your elbow toward your back pocket.',
+    'Lower to a full stretch. Do not twist.',
+  ]);
+add('trx-row', 'Inverted Row (TRX)', 'turf-mat', ['upper-back', 'lats'], [0, 0],
+  { range: [10, 15], ...BW, secondary: ['biceps', 'rear-delts', 'abs'], rest: 60, family: 'row-bw' }, [
+    'Lean back with straight arms, body in one line.',
+    'Pull your chest to your hands.',
+    'Walk your feet forward to make it harder.',
+  ]);
+add('lat-pulldown', 'Lat Pulldown (Cable)', 'cable-tower', ['lats'], [140, 60],
+  { secondary: ['upper-back', 'biceps'], rest: 90, family: 'pulldown' }, [
+    'Thighs snug under the pads, grip just wider than shoulders.',
+    'Pull your elbows down to bring the bar to your upper chest.',
+    'Let your arms go fully straight at the top.',
+  ]);
+add('neutral-grip-pulldown', 'Lat Pulldown (Close Grip)', 'cable-tower', ['lats'], [140, 60],
+  { secondary: ['upper-back', 'biceps'], rest: 90, family: 'pulldown' }, [
+    'Close-grip handle, palms facing each other.',
+    'Pull to your collarbone with a tall chest.',
+    'Control the way up for two seconds.',
+  ]);
+add('plate-loaded-high-row', 'High Row (Machine)', 'plate-loaded', ['lats', 'upper-back'], [70, 25],
+  { secondary: ['biceps', 'rear-delts'], rest: 90, family: 'high-row', pair: true }, [
+    'Reach up fully before each rep.',
+    'Pull your elbows down and back.',
+    'Work one arm at a time if one side lags.',
+  ]);
+add('assisted-pullup-dip', 'Pull Up (Assisted)', 'assisted-pullup', ['lats'], [20, 65],
+  { secondary: ['upper-back', 'biceps'], rest: 90, assisted: true, family: 'pullup' }, [
+    'Knees on the pad, hands just wider than shoulders.',
+    'Pull until your chin clears the bar.',
+    'Lower all the way. Less assistance means harder.',
+  ]);
+add('pull-up', 'Pull Up', 'power-rack', ['lats'], [0, 0],
+  { range: [5, 8], ...BW, secondary: ['upper-back', 'biceps', 'abs'], rest: 105, family: 'pullup', alt: { kini: 'assisted-pullup-dip' } }, [
+    'Hang from the cage bar with straight arms.',
+    'Pull your elbows to your ribs until your chin clears the bar.',
+    'Lower fully. Stop a rep before your form breaks.',
+  ]);
+add('single-arm-lat-pulldown', 'Single Arm Lat Pulldown (Cable)', 'cable-tower', ['lats'], [65, 30],
+  { secondary: ['upper-back', 'biceps', 'obliques'], rest: 60, eachSide: true, family: 'pulldown-1arm' }, [
+    'Half-kneel facing the stack, high pulley.',
+    'Pull your elbow down to your side.',
+    'Reach up long at the top without leaning.',
+  ]);
+add('straight-arm-pulldown', 'Straight Arm Pulldown (Cable)', 'cable-tower', ['lats'], [60, 25],
+  { secondary: ['abs'], rest: 60, family: 'pullover' }, [
+    'Rope or bar on a high pulley, hinge forward slightly.',
+    'Sweep your hands to your thighs with nearly straight arms.',
+    'Feel it under your armpits, not in your arms.',
+  ]);
+add('db-shrug', 'Shrug (Dumbbell)', 'dumbbells', ['traps'], [65, 25],
+  { ...DB, inc: 5, rest: 60, family: 'shrug' }, [
+    'Stand tall with the dumbbells at your sides.',
+    'Lift your shoulders straight up, no rolling.',
+    'Hold for a second, then lower slowly.',
+  ]);
+add('db-renegade-rows', 'Renegade Row (Dumbbell)', 'dumbbells', ['upper-back', 'abs'], [35, 15],
+  { range: [12, 16], ...DB, secondary: ['lats', 'obliques'], rest: 60, family: 'renegade' }, [
+    'High plank on the dumbbells, feet wide.',
+    'Row one side without letting your hips turn.',
+    'Alternate. Count every row.',
+  ]);
+
+// ===================== Biceps =====================
+add('db-bicep-curls', 'Bicep Curl (Dumbbell)', 'dumbbells', ['biceps'], [30, 12.5],
+  { ...DB, secondary: ['forearms'], rest: 60, family: 'curl' }, [
+    'Elbows at your sides, palms turning up as you lift.',
+    'Curl without swinging your back.',
+    'Lower for two seconds.',
+  ]);
+add('hammer-curl', 'Hammer Curl (Dumbbell)', 'dumbbells', ['biceps', 'forearms'], [30, 12.5],
+  { ...DB, rest: 60, family: 'hammer' }, [
+    'Palms face each other the whole time.',
+    'Curl up toward your shoulders.',
+    'Keep your elbows still.',
+  ]);
+add('incline-db-curl', 'Incline Curl (Dumbbell)', 'dumbbells', ['biceps'], [25, 10],
+  { ...DB, rest: 60, family: 'incline-curl' }, [
+    'Lie back on a 45 to 60 degree bench, arms hanging.',
+    'Curl without letting your elbows drift forward.',
+    'Lower to a full stretch.',
+  ]);
+add('cable-curl', 'Bicep Curl (Cable)', 'cable-tower', ['biceps'], [55, 20],
+  { secondary: ['forearms'], rest: 60, family: 'curl' }, [
+    'Straight or EZ bar on the low pulley.',
+    'Curl to chest height, elbows pinned.',
+    'Fight the cable on the way down.',
+  ]);
+add('barbell-curl', 'Bicep Curl (Barbell)', 'atlantis-benches', ['biceps'], [60, 30],
+  { inc: 10, secondary: ['forearms'], rest: 75, family: 'curl' }, [
+    'Grab a preset bar, hands shoulder-width.',
+    'Curl up without leaning back.',
+    'Lower until your arms are straight.',
+  ]);
+add('preacher-curl', 'Preacher Curl (Dumbbell)', 'dumbbells', ['biceps'], [25, 10],
+  { inc: 2.5, rest: 60, eachSide: true, family: 'preacher' }, [
+    'Back of your arm flat on the pad or an incline bench.',
+    'Curl up and squeeze.',
+    'Lower almost to straight, slowly.',
+  ]);
+add('machine-curl', 'Bicep Curl (Machine)', 'strive-cybex', ['biceps'], [70, 30],
+  { rest: 60, family: 'preacher' }, [
+    'Line your elbows up with the machine pivot.',
+    'Curl up smoothly and hold for a beat.',
+    'Lower without letting the stack rest.',
+  ]);
+
+// ===================== Quads and squats =====================
+add('barbell-back-squat', 'Squat (Barbell)', 'power-rack', ['quads', 'glutes'], [205, 75],
+  { secondary: ['hamstrings', 'lower-back', 'abs'], rest: 150, load: 'barbell', family: 'squat' }, [
+    'Bar on your upper back, feet shoulder-width, big breath.',
+    'Sit down between your hips until your thighs are level.',
+    'Drive up through mid-foot, chest and hips together.',
+  ]);
+add('front-squat', 'Front Squat (Barbell)', 'power-rack', ['quads'], [135, 55],
+  { secondary: ['glutes', 'abs', 'upper-back'], rest: 150, load: 'barbell', family: 'squat', alt: { kini: 'db-goblet-squat' } }, [
+    'Bar rests on your front shoulders, elbows high.',
+    'Sit straight down and stay tall.',
+    'Push the floor away and keep your elbows up.',
+  ]);
+add('leg-press-45', 'Leg Press', 'leg-press', ['quads', 'glutes'], [270, 90],
+  { inc: 10, secondary: ['hamstrings'], rest: 105, load: 'sled', family: 'leg-press' }, [
+    'Feet shoulder-width in the middle of the platform.',
+    'Lower until your knees reach about 90 degrees. Hips stay down.',
+    'Press without locking your knees. Feet higher works the glutes more.',
+  ]);
+add('smith-squat', 'Squat (Smith Machine)', 'smith-machine', ['quads', 'glutes'], [135, 50],
+  { secondary: ['hamstrings'], rest: 120, load: 'smith', family: 'squat' }, [
+    'Feet slightly in front of the bar.',
+    'Lower with control until your thighs are level.',
+    'Drive up through your heels.',
+  ]);
+add('db-goblet-squat', 'Goblet Squat (Dumbbell)', 'dumbbells', ['quads', 'glutes'], [65, 30],
+  { inc: 5, secondary: ['abs', 'adductors'], rest: 90, family: 'goblet' }, [
+    'Hold one dumbbell upright at your chest.',
+    'Sit down between your knees with a tall chest.',
+    'Stand up and squeeze your glutes.',
+  ]);
+add('leg-extension-machine', 'Leg Extension (Machine)', 'strive-cybex', ['quads'], [130, 60],
+  { rest: 60, family: 'leg-extension' }, [
+    'Line your knees up with the pivot.',
+    'Straighten your legs and hold for a second.',
+    'Lower slowly.',
+  ]);
+
+// ===================== Hamstrings and hinges =====================
+add('trap-bar-deadlift', 'Deadlift (Barbell)', 'power-rack', ['hamstrings', 'glutes', 'lower-back'], [245, 95],
+  { range: [5, 6], inc: 10, secondary: ['quads', 'upper-back', 'forearms'], rest: 150, load: 'barbell', family: 'deadlift', alt: { kini: 'kb-deadlift' } }, [
+    'Bar over mid-foot, shins close, back flat.',
+    'Take the slack out, then push the floor away.',
+    'Stand tall and lower by pushing your hips back.',
+  ]);
+add('barbell-rdl', 'Romanian Deadlift (Barbell)', 'power-rack', ['hamstrings', 'glutes'], [185, 65],
+  { secondary: ['lower-back', 'forearms'], rest: 105, load: 'barbell', family: 'rdl', alt: { kini: 'db-rdl' } }, [
+    'Soft knees. Push your hips straight back.',
+    'Bar slides down your thighs to mid-shin.',
+    'Stop when your hamstrings are tight, then stand up.',
+  ]);
+add('db-rdl', 'Romanian Deadlift (Dumbbell)', 'dumbbells', ['hamstrings', 'glutes'], [65, 27.5],
+  { ...DB, secondary: ['lower-back', 'forearms'], rest: 90, family: 'rdl' }, [
+    'Dumbbells close to your legs, back flat.',
+    'Hips back until you feel a stretch behind your thighs.',
+    'Drive your hips forward to stand.',
+  ]);
+add('kb-deadlift', 'Deadlift (Kettlebell)', 'turf-mat', ['hamstrings', 'glutes'], [70, 45],
+  { range: [10, 12], secondary: ['quads', 'lower-back'], rest: 90, family: 'deadlift' }, [
+    'Kettlebell between your ankles.',
+    'Hinge, grip hard and flatten your back.',
+    'Push the floor away and lock out with your glutes.',
+  ]);
+add('seated-leg-curl', 'Seated Leg Curl (Machine)', 'leg-press', ['hamstrings'], [120, 65],
+  { rest: 60, family: 'leg-curl' }, [
+    'Line your knees up with the pivot, pad above your heels.',
+    'Curl down and back, then hold.',
+    'Return over two seconds.',
+  ]);
+add('single-leg-rdl', 'Single Leg Romanian Deadlift (Dumbbell)', 'dumbbells', ['hamstrings', 'glutes'], [35, 15],
+  { inc: 2.5, secondary: ['lower-back', 'abs'], rest: 75, eachSide: true, family: 'single-leg-hinge' }, [
+    'Hold the dumbbell opposite your standing leg.',
+    'Tip forward as one line from head to heel.',
+    'Keep your hips square to the floor.',
+  ]);
+add('back-extension-45', 'Back Extension', 'core-stations', ['lower-back', 'glutes'], [35, 15],
+  { range: [12, 15], secondary: ['hamstrings'], rest: 60, family: 'back-extension' }, [
+    'Pad just below your hip bones, plate at your chest.',
+    'Lower with a flat back, then squeeze your glutes to come up.',
+    'Stop in a straight line. Do not overarch.',
+  ]);
+add('kb-swing', 'Kettlebell Swing', 'turf-mat', ['glutes', 'hamstrings'], [45, 25],
+  { range: [15, 20], secondary: ['lower-back', 'abs'], rest: 60, family: 'swing' }, [
+    'Hike the bell back between your legs.',
+    'Snap your hips forward. Your arms are just ropes.',
+    'Let it float to chest height, then hinge again.',
+  ]);
+
+// ===================== Glutes =====================
+add('smith-hip-thrust', 'Hip Thrust (Smith Machine)', 'smith-machine', ['glutes'], [140, 80],
+  { secondary: ['hamstrings'], rest: 90, load: 'smith', family: 'thrust' }, [
+    'Upper back on the bench, bar padded across your hips.',
+    'Drive up until your body is level, chin tucked.',
+    'Hold for a second at the top.',
+  ]);
+add('hip-thrust', 'Hip Thrust (Barbell)', 'dumbbells', ['glutes'], [155, 95],
+  { secondary: ['hamstrings'], rest: 90, load: 'barbell', family: 'thrust' }, [
+    'Upper back on the bench, bar padded across your hips.',
+    'Shins vertical at the top, ribs down.',
+    'Squeeze, then lower without resting on the floor.',
+  ]);
+add('glute-bridge', 'Glute Bridge (Barbell)', 'turf-mat', ['glutes'], [155, 75],
+  { secondary: ['hamstrings'], rest: 75, load: 'barbell', family: 'thrust' }, [
+    'Lie on your back, bar over your hips, feet flat.',
+    'Push through your heels and lift your hips.',
+    'Pause at the top for two seconds.',
+  ]);
+add('cable-glute-kickback', 'Glute Kickback (Cable)', 'cable-tower', ['glutes'], [35, 20],
+  { secondary: ['hamstrings'], rest: 45, eachSide: true, family: 'kickback-glute' }, [
+    'Ankle strap on the low pulley, hold the frame.',
+    'Push your heel back without arching.',
+    'Return slowly and keep tension.',
+  ]);
+add('cable-hip-abduction', 'Hip Abduction (Cable)', 'cable-tower', ['glutes'], [20, 10],
+  { rest: 45, eachSide: true, family: 'abduction' }, [
+    'Stand side-on, ankle strap on the far leg.',
+    'Lift the leg out to the side with your toes forward.',
+    'Stay tall. Do not lean.',
+  ]);
+add('cable-pull-through', 'Pull Through (Cable)', 'cable-tower', ['glutes', 'hamstrings'], [80, 40],
+  { secondary: ['lower-back'], rest: 60, family: 'pull-through' }, [
+    'Face away from a low pulley, rope between your legs.',
+    'Hinge back until your hands pass your knees.',
+    'Drive your hips forward and squeeze.',
+  ]);
+
+// ===================== Single leg =====================
+add('db-bulgarian-split-squat', 'Bulgarian Split Squat (Dumbbell)', 'dumbbells', ['quads', 'glutes'], [35, 15],
+  { ...DB, secondary: ['hamstrings', 'adductors'], rest: 90, eachSide: true, family: 'split-squat' }, [
+    'Back foot on the bench, front foot far enough to keep your heel down.',
+    'Lower straight down until your thigh is level.',
+    'Push through your front heel.',
+  ]);
+add('db-walking-lunges', 'Walking Lunge (Dumbbell)', 'dumbbells', ['quads', 'glutes'], [35, 15],
+  { range: [16, 20], ...DB, secondary: ['hamstrings', 'adductors'], rest: 75, family: 'lunge' }, [
+    'Take a long step and lower your back knee toward the floor.',
+    'Torso tall, front heel down.',
+    'Step straight through. Count every step.',
+  ]);
+add('alternating-reverse-lunges', 'Reverse Lunge (Dumbbell)', 'dumbbells', ['quads', 'glutes'], [35, 15],
+  { range: [16, 20], ...DB, secondary: ['hamstrings'], rest: 75, family: 'lunge' }, [
+    'Step back and lower until both knees reach 90 degrees.',
+    'Keep your front shin steady.',
+    'Push through the front foot to return. Count both legs.',
+  ]);
+add('db-step-up', 'Step Up (Dumbbell)', 'turf-mat', ['quads', 'glutes'], [30, 12.5],
+  { ...DB, secondary: ['hamstrings', 'calves'], rest: 75, eachSide: true, family: 'step-up' }, [
+    'Whole foot on a knee-height box.',
+    'Stand up using the top leg only.',
+    'Lower slowly. No push off the floor.',
+  ]);
+add('goblet-cossack-squat', 'Cossack Squat (Goblet)', 'dumbbells', ['adductors', 'glutes'], [25, 12.5],
+  { range: [12, 16], inc: 5, secondary: ['quads'], rest: 60, family: 'cossack' }, [
+    'Wide stance, weight at your chest.',
+    'Shift onto one leg and sit deep, other leg straight.',
+    'Alternate sides. Count every rep.',
+  ]);
+
+// ===================== Calves =====================
+add('standing-calf-raise', 'Standing Calf Raise (Dumbbell)', 'dumbbells', ['calves'], [50, 20],
+  { ...DB, inc: 5, rest: 45, family: 'calf' }, [
+    'Balls of your feet on a step or plate.',
+    'Drop your heels for a full stretch.',
+    'Rise high and hold for a second.',
+  ]);
+add('smith-calf-raise', 'Calf Raise (Smith Machine)', 'smith-machine', ['calves'], [135, 50],
+  { rest: 45, load: 'smith', family: 'calf' }, [
+    'Balls of your feet on a plate under the bar.',
+    'Lower slowly into the stretch.',
+    'Push up onto your big toes.',
+  ]);
+add('leg-press-calf-raise', 'Calf Press (Leg Press)', 'leg-press', ['calves'], [220, 90],
+  { inc: 10, rest: 45, load: 'sled', family: 'calf' }, [
+    'Only the balls of your feet on the platform, safeties on.',
+    'Let your toes come toward you.',
+    'Press through and squeeze.',
+  ]);
+add('seated-calf-raise', 'Seated Calf Raise (Dumbbell)', 'dumbbells', ['calves'], [45, 20],
+  { ...DB, inc: 5, rest: 45, family: 'calf' }, [
+    'Sit with your toes on a plate, dumbbells on your knees.',
+    'Lower your heels fully.',
+    'Rise and pause at the top.',
+  ]);
+add('single-leg-calf-raise', 'Single Leg Calf Raise', 'turf-mat', ['calves'], [0, 0],
+  { range: [12, 15], ...BW, rest: 45, eachSide: true, family: 'calf' }, [
+    'One foot on a step, hold something for balance.',
+    'Full stretch at the bottom.',
+    'Rise as high as you can, two seconds down.',
+  ]);
+
+// ===================== Core =====================
+add('hoist-ab-crunch', 'Ab Crunch (Machine)', 'core-stations', ['abs'], [95, 50],
+  { rest: 60, family: 'crunch' }, [
+    'Feet anchored, grip light.',
+    'Curl your ribs toward your hips and breathe out.',
+    'Return slowly until your abs stretch.',
+  ]);
+add('weighted-cable-crunch', 'Cable Crunch', 'cable-tower', ['abs'], [90, 45],
+  { secondary: ['obliques'], rest: 60, family: 'crunch' }, [
+    'Kneel under a high pulley, rope beside your head.',
+    'Crunch down with your abs, not your arms.',
+    'Hips stay still.',
+  ]);
+add('decline-weighted-crunch', 'Decline Crunch (Weighted)', 'core-stations', ['abs'], [25, 10],
+  { secondary: ['obliques'], rest: 60, family: 'crunch' }, [
+    'Hook your feet, plate at your chest.',
+    'Curl up one vertebra at a time.',
+    'Lower slowly and stop before you rest.',
+  ]);
+add('hanging-knee-raises', "Knee Raise (Captain's Chair)", 'core-stations', ['abs'], [0, 0],
+  { range: [10, 15], ...BW, secondary: ['obliques'], rest: 60, family: 'leg-raise' }, [
+    'Forearms on the pads, back flat.',
+    'Lift your knees and tilt your hips up at the top.',
+    'Lower without swinging.',
+  ]);
+add('hanging-leg-raise', 'Hanging Leg Raise', 'power-rack', ['abs'], [0, 0],
+  { range: [8, 12], ...BW, secondary: ['obliques', 'forearms'], rest: 60, family: 'leg-raise', alt: { kini: 'hanging-knee-raises' } }, [
+    'Hang from the bar with your shoulders engaged.',
+    'Raise straight legs to hip height or higher.',
+    'Lower slowly. Bend your knees to make it easier.',
+  ]);
+add('reverse-crunch', 'Reverse Crunch', 'turf-mat', ['abs'], [0, 0],
+  { range: [12, 15], ...BW, rest: 45, family: 'leg-raise' }, [
+    'Lie on your back, knees over your hips.',
+    'Curl your hips off the mat toward your ribs.',
+    'Lower with control. No swinging.',
+  ]);
+add('bicycle-crunch', 'Bicycle Crunch', 'turf-mat', ['abs', 'obliques'], [0, 0],
+  { range: [20, 30], ...BW, rest: 45, family: 'bicycle' }, [
+    'Hands light behind your head.',
+    'Bring opposite elbow and knee together.',
+    'Go slowly. Count both sides.',
+  ]);
+add('weighted-dead-bugs', 'Dead Bug (Dumbbell)', 'turf-mat', ['abs'], [25, 12.5],
+  { range: [12, 16], inc: 2.5, secondary: ['obliques'], rest: 45, family: 'dead-bug' }, [
+    'Lower back pressed into the mat, dumbbell over your chest.',
+    'Extend one leg at a time.',
+    'Breathe out as you extend. Count both sides.',
+  ]);
+add('plank', 'Plank', 'turf-mat', ['abs'], [0, 0],
+  { range: [40, 60], type: 'time', inc: 0, secondary: ['obliques', 'glutes'], rest: 45, family: 'plank' }, [
+    'Forearms down, straight line from head to heels.',
+    'Squeeze your glutes and pull your elbows toward your toes.',
+    'Stop when your hips drop.',
+  ]);
+add('hollow-hold', 'Hollow Hold', 'turf-mat', ['abs'], [0, 0],
+  { range: [20, 40], type: 'time', inc: 0, rest: 45, family: 'hollow' }, [
+    'Lie on your back and press your lower back down.',
+    'Lift your shoulders and legs into a shallow curve.',
+    'Bend your knees if your back lifts.',
+  ]);
+add('mountain-climber', 'Mountain Climber', 'turf-mat', ['abs'], [0, 0],
+  { range: [30, 40], type: 'time', inc: 0, secondary: ['quads', 'front-delts'], rest: 30, family: 'mountain-climber' }, [
+    'High plank, hands under shoulders.',
+    'Drive your knees toward your chest one at a time.',
+    'Hips stay low and level.',
+  ]);
+add('db-plank-pull-throughs', 'Plank Pull Through (Dumbbell)', 'turf-mat', ['abs', 'obliques'], [35, 15],
+  { range: [12, 16], inc: 2.5, secondary: ['front-delts'], rest: 45, family: 'pull-through-plank' }, [
+    'High plank, dumbbell just outside one hand.',
+    'Reach under and drag it to the other side.',
+    'Hips stay square. Count every pull.',
+  ]);
+add('russian-twist', 'Russian Twist (Medicine Ball)', 'turf-mat', ['obliques'], [12, 8],
+  { range: [20, 24], inc: 2, secondary: ['abs'], rest: 45, family: 'twist' }, [
+    'Sit back with a flat back, heels light.',
+    'Turn your chest, not just your arms.',
+    'Tap each side. Count both.',
+  ]);
+add('cable-golf-chops', 'Wood Chop (Cable, High to Low)', 'cable-tower', ['obliques'], [50, 22.5],
+  { secondary: ['abs', 'side-delts'], rest: 60, eachSide: true, family: 'rotation' }, [
+    'High pulley, stand side-on.',
+    'Turn through your hips and pull down across your body.',
+    'Fast down, slow back. Great for the downswing.',
+  ]);
+add('low-to-high-cable-lift', 'Wood Chop (Cable, Low to High)', 'cable-tower', ['obliques'], [45, 20],
+  { secondary: ['abs', 'glutes', 'side-delts'], rest: 60, eachSide: true, family: 'rotation' }, [
+    'Low pulley, weight on the leg nearest it.',
+    'Push off, turn your hips and finish high.',
+    'Control the return.',
+  ]);
+add('med-ball-rotational-slam', 'Rotational Slam (Medicine Ball)', 'turf-mat', ['obliques'], [12, 8],
+  { range: [6, 8], inc: 2, secondary: ['abs', 'glutes', 'lats'], rest: 60, eachSide: true, family: 'rotation' }, [
+    'Ball overhead, turn to one side.',
+    'Slam it down outside your foot as hard as you can.',
+    'Hips lead, hands follow.',
+  ]);
+add('cable-pallof-press', 'Pallof Press (Cable)', 'cable-tower', ['obliques', 'abs'], [40, 20],
+  { rest: 45, eachSide: true, family: 'anti-rotation' }, [
+    'Cable at chest height, stand side-on.',
+    'Press straight out and do not let it turn you.',
+    'Hold for two seconds each rep.',
+  ]);
+add('side-plank', 'Side Plank', 'turf-mat', ['obliques'], [0, 0],
+  { range: [25, 40], type: 'time', inc: 0, secondary: ['abs', 'glutes'], rest: 30, eachSide: true, family: 'side-plank' }, [
+    'Elbow under your shoulder, feet stacked.',
+    'Lift your hips into a straight line.',
+    'Drop the bottom knee to make it easier.',
+  ]);
+add('db-suitcase-carry', 'Suitcase Carry', 'dumbbells', ['obliques', 'forearms'], [65, 30],
+  { range: [30, 40], type: 'weight_time', secondary: ['abs', 'traps'], rest: 45, eachSide: true, family: 'carry' }, [
+    'One heavy dumbbell or kettlebell at your side.',
+    'Walk tall without leaning toward it.',
+    'Short steps, tight stomach.',
+  ]);
+
+// ===================== Full body =====================
+add('db-goblet-squat-press', 'Squat to Press (Dumbbell)', 'dumbbells', ['quads', 'front-delts'], [35, 12.5],
+  { ...DB, secondary: ['glutes', 'triceps', 'abs'], rest: 60, family: 'thruster' }, [
+    'Dumbbells at your shoulders, squat down.',
+    'Drive up and use the momentum to press.',
+    'Lower to your shoulders before the next squat.',
+  ]);
+add('single-arm-db-thruster', 'Single Arm Thruster (Dumbbell)', 'dumbbells', ['quads', 'front-delts'], [40, 15],
+  { inc: 2.5, secondary: ['glutes', 'triceps', 'obliques'], rest: 60, eachSide: true, family: 'thruster' }, [
+    'One dumbbell at your shoulder.',
+    'Squat, then drive up into a press.',
+    'Stay square. Do not lean away.',
+  ]);
+
+// ===================== Cardio =====================
+add('easy-steady-run', 'Running', 'treadmill', ['quads', 'calves'], [0, 0],
+  { type: 'cardio_run', inc: 0, secondary: ['hamstrings', 'glutes'], rest: 0, family: 'cardio' }, [
+    'Easy enough to hold a conversation.',
+    'Short, quick steps. Relax your shoulders.',
+    'Walk the last few minutes to cool down.',
+  ]);
+add('steady-stair-elliptical', 'Easy Cardio (Any Machine)', 'stair-elliptical', ['quads', 'glutes'], [0, 0],
+  { type: 'cardio_steady', inc: 0, secondary: ['calves'], rest: 0, family: 'cardio' }, [
+    'Pick any machine and a pace you could keep for an hour.',
+    'Stand tall and go easy on the handrails.',
+  ]);
+add('stair-climber', 'Stair Climber', 'stair-elliptical', ['glutes', 'quads'], [0, 0],
+  { type: 'cardio_steady', inc: 0, secondary: ['calves'], rest: 0, family: 'cardio' }, [
+    'Whole foot on each step.',
+    'Stand tall, fingertips on the rail at most.',
+    'Keep a pace where you can still talk.',
+  ]);
+add('elliptical', 'Elliptical', 'stair-elliptical', ['quads', 'glutes'], [0, 0],
+  { type: 'cardio_steady', inc: 0, secondary: ['hamstrings'], rest: 0, family: 'cardio' }, [
+    'Push and pull the handles with your legs doing most of the work.',
+    'Even pace, tall posture.',
+  ]);
+add('rower', 'Rowing Machine', 'stair-elliptical', ['upper-back', 'quads'], [0, 0],
+  { type: 'cardio_steady', inc: 0, secondary: ['lats', 'hamstrings', 'biceps'], rest: 0, family: 'cardio' }, [
+    'Legs, then back, then arms. Reverse on the way in.',
+    'Long strokes at 20 to 24 a minute.',
+  ]);
+add('incline-walk', 'Incline Walk (Treadmill)', 'treadmill', ['glutes', 'calves'], [0, 0],
+  { type: 'cardio_steady', inc: 0, secondary: ['hamstrings'], rest: 0, family: 'cardio' }, [
+    'Set 8 to 12 percent incline at a brisk walk.',
+    'Do not hold the rails.',
+  ]);
+
+// ===================== Mobility =====================
+const M: Opts = { type: 'time', inc: 0, rest: 0 };
+add('worlds-greatest-stretch', "World's Greatest Stretch", 'turf-mat', ['adductors', 'hamstrings'], [0, 0],
+  { ...M, eachSide: true, family: 'mob-lunge' }, [
+    'Long lunge, both hands inside your front foot.',
+    'Drop your elbow toward the floor, then reach that arm to the ceiling.',
+  ]);
+add('hip-switch', '90/90 Hip Switch', 'turf-mat', ['glutes', 'adductors'], [0, 0], { ...M, family: 'mob-hip' }, [
+  'Sit with both knees bent at 90 degrees.',
+  'Rotate your knees to the other side without using your hands.',
+]);
+add('open-book', 'Open Book Rotation', 'turf-mat', ['upper-back'], [0, 0], { ...M, eachSide: true, family: 'mob-tspine' }, [
+  'Lie on your side, knees stacked at 90 degrees.',
+  'Open your top arm across to the floor and follow it with your eyes.',
+]);
+add('cat-cow', 'Cat Cow', 'turf-mat', ['lower-back'], [0, 0], { ...M, family: 'mob-spine' }, [
+  'On hands and knees, round your back and tuck your chin.',
+  'Then drop your belly and look up. Move with your breath.',
+]);
+add('childs-pose', "Child's Pose", 'turf-mat', ['lats'], [0, 0], { ...M, family: 'mob-lat' }, [
+  'Sit back on your heels and reach your arms long.',
+  'Walk your hands to each side to stretch your lats.',
+]);
+add('figure-four', 'Figure Four Stretch', 'turf-mat', ['glutes'], [0, 0], { ...M, eachSide: true, family: 'mob-glute' }, [
+  'On your back, ankle over the opposite knee.',
+  'Pull your thigh toward you until you feel it in your glute.',
+]);
+add('hip-flexor-stretch', 'Hip Flexor Stretch', 'turf-mat', ['quads'], [0, 0], { ...M, eachSide: true, family: 'mob-flexor' }, [
+  'Half-kneel and tuck your tailbone.',
+  'Squeeze the back glute and shift forward slightly.',
+]);
+add('hamstring-stretch', 'Hamstring Stretch', 'turf-mat', ['hamstrings'], [0, 0], { ...M, eachSide: true, family: 'mob-ham' }, [
+  'Heel on a low bench, soft knee.',
+  'Hinge forward with a flat back. Do not bounce.',
+]);
+add('calf-stretch', 'Calf Stretch', 'turf-mat', ['calves'], [0, 0], { ...M, eachSide: true, family: 'mob-calf' }, [
+  'Hands on a wall, back heel down.',
+  'Half the time with a straight knee, half with it bent.',
+]);
+add('deep-squat-hold', 'Deep Squat Hold', 'turf-mat', ['adductors', 'quads'], [0, 0], { ...M, family: 'mob-squat' }, [
+  'Sit as low as you can with heels down. Hold a rack if you need to.',
+  'Push your knees out with your elbows.',
+]);
+add('chest-opener', 'Chest Opener', 'turf-mat', ['chest', 'front-delts'], [0, 0], { ...M, eachSide: true, family: 'mob-chest' }, [
+  'Forearm on a rack upright, elbow at shoulder height.',
+  'Turn your body away until your chest opens.',
+]);
+
+export const EXERCISES: Readonly<Record<string, Exercise>> = E;
+
+export const isMobility = (ex: Exercise): boolean => Boolean(ex.family?.startsWith('mob-'));

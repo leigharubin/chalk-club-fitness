@@ -1,154 +1,198 @@
+import type { Muscle } from './data/muscles';
+
 export type ProfileId = 'leighton' | 'kini';
+export const PROFILE_IDS: readonly ProfileId[] = ['leighton', 'kini'];
+export const partnerOf = (id: ProfileId): ProfileId => (id === 'leighton' ? 'kini' : 'leighton');
 
-export type ThemeMode = 'dark' | 'light';
-
-export type DifficultyRating = 'too_easy' | 'just_right' | 'tough' | 'too_heavy';
-
+export type ThemeMode = 'system' | 'dark' | 'light';
+export const ACCENTS = ['blue', 'pink', 'orange', 'purple'] as const;
+export type AccentId = (typeof ACCENTS)[number];
+export type FigureId = 'a' | 'b';
 export type ExercisePreference = 'liked' | 'disliked';
-
-export type ExerciseCategory = 'strength' | 'core' | 'crosstraining' | 'cardio' | 'mobility';
+export type Effort = 'too_easy' | 'just_right' | 'tough' | 'too_heavy';
 
 export type LoggingType =
   | 'weight_reps'
   | 'bodyweight_reps'
-  | 'weight_time'
-  | 'cardio_run'
-  | 'cardio_steady';
+  | 'weight_time' // loaded carries: weight + seconds
+  | 'time' // holds and stretches: seconds
+  | 'cardio_run' // minutes + miles
+  | 'cardio_steady'; // minutes
 
 export interface GymEquipment {
   id: string;
   name: string;
-  zone: string;
-  description: string;
-  defaultEnabled: boolean;
+  detail: string;
 }
 
 export interface Exercise {
   id: string;
   name: string;
   equipmentId: string;
-  gymZone: string;
-  muscleGroup: string;
-  category: ExerciseCategory;
-  loggingType: LoggingType;
-  defaultRestSeconds: number;
-  weightUnitNote: string;
-  incrementLbs: number;
-  baseWeight: Record<ProfileId, number>;
-  setupTips: string[];
-  why: Record<ProfileId, string>;
-  swaps: string[];
+  primary: Muscle[];
+  secondary: Muscle[];
+  type: LoggingType;
+  /** Default rest between sets, seconds. */
+  rest: number;
+  /** Smallest sensible weight jump, lb. */
+  inc: number;
+  /** First-time working weight per person, lb. */
+  start: Record<ProfileId, number>;
+  cues: string[];
+  /** Rep (or second, or minute) range that suits this exercise, whatever slot it fills. */
+  range?: [number, number];
+  /** Movement family; the planner never puts two from one family in the same day. */
+  family?: string;
+  /** Two dumbbells: total load is twice the number entered. */
+  pair?: boolean;
+  /** Reps are counted for each side. */
+  eachSide?: boolean;
+  /** Loading style, for the plate calculator. */
+  load?: 'barbell' | 'smith' | 'sled';
+  /** Assisted machine: the number is help, so lower is harder. */
+  assisted?: boolean;
+  /** Same station, different version for one person (avoids re-racking a shared bar). */
+  alt?: Partial<Record<ProfileId, string>>;
   isCustom?: boolean;
-}
-
-export interface PrescribedExercise {
-  syncSlot?: number; // pairs Leighton's & Kini's exercises on the same day when training together
-  exerciseId: string;
-  sets: number;
-  repsLabel: string; // e.g. "8-10", "12 each", "45 sec", "35 min"
-  targetReps: number; // numeric target for progression (reps, seconds, or minutes)
-  restSeconds?: number;
-  tag?: 'Primary' | 'Golf Power' | 'Weighted Abs' | 'Functional Core' | 'Circuit' | 'Steady Cardio' | 'Accessory';
-  coachNote?: Partial<Record<ProfileId, string>>;
-}
-
-export interface GuidedStep {
-  title: string;
-  duration: string;
-  cue: string;
-}
-
-export interface WorkoutTemplate {
-  id: string;
-  owner: ProfileId | 'partner';
-  dayNumber: number; // 1..5 synced rotation, 6..7 bonus specials
-  title: string;
-  subtitle: string;
-  focusTag: 'Strength' | 'Cross-Training' | 'Cardio & Run' | 'Golf & Power' | 'Partner';
-  estimatedMinutes: number;
-  summary: string;
-  warmup: GuidedStep[];
-  exercises: PrescribedExercise[];
-  cooldown: GuidedStep[];
 }
 
 export interface ProfileSettings {
   id: ProfileId;
   name: string;
-  tagline: string;
-  goalSummary: string;
-  experienceLabel: string;
-  idealMinutes: number;
-  soreSpotsNote: string;
-  nextRotationIndex: number; // 0..4
+  accent: AccentId;
+  figure: FigureId;
   customStartWeights: Record<string, number>;
-  exercisePreferences?: Record<string, ExercisePreference>;
+  exercisePreferences: Record<string, ExercisePreference>;
 }
+
+// ---------- Weekly plan ----------
+
+export type CoreDay = 'push' | 'pull' | 'legs';
+export type ExtraDay =
+  | 'full'
+  | 'upper'
+  | 'lower'
+  | 'arms'
+  | 'glutes'
+  | 'core'
+  | 'golf'
+  | 'circuit'
+  | 'cardio'
+  | 'run'
+  | 'mobility'
+  | 'custom';
+export type DayKind = CoreDay | ExtraDay;
+export type Who = 'both' | ProfileId;
+
+export interface PlannedItem {
+  /** Stable key inside the day (slot name, or a random id for added exercises). */
+  k: string;
+  /** Position in the day. */
+  o: number;
+  /** Exercise per person. A missing person skips this one. */
+  ids: Partial<Record<ProfileId, string>>;
+  sets: number;
+  reps: [number, number];
+  rest: number;
+  /** Main lift of the day: keeps its sets when a weekday session is shortened. */
+  main?: boolean;
+  /** Superset letter shared by neighbouring exercises. */
+  ss?: string;
+  /** Written by the planner and not touched since. Never overwrites a person's edit. */
+  seed?: true;
+}
+
+export interface PlannedDay {
+  id: string;
+  kind: DayKind;
+  title: string;
+  o: number;
+  who: Who;
+  /** Times this day has been shuffled. */
+  rolls?: number;
+  /** Added automatically every week from this recurring extra. */
+  every?: string;
+  seed?: true;
+  items: Record<string, PlannedItem>;
+}
+
+export interface WeekPlan {
+  days: Record<string, PlannedDay>;
+}
+
+/** A saved custom workout, reusable from "Add a day". */
+export interface SavedWorkout {
+  id: string;
+  title: string;
+  items: Omit<PlannedItem, 'seed'>[];
+}
+
+/** An extra day that is added to every new week. */
+export interface RecurringDay {
+  id: string;
+  kind: ExtraDay;
+  who: Who;
+  savedId?: string;
+}
+
+// ---------- Logging ----------
+
+export type SetType = 'n' | 'w' | 'd' | 'f'; // normal, warm-up, drop, failure
+
+export interface SetRow {
+  id: string;
+  o: number;
+  type: SetType;
+  w: number;
+  /** Reps, or seconds, or minutes, depending on the exercise. */
+  r: number;
+  /** Miles, for runs. */
+  mi?: number;
+  note?: string;
+  done?: boolean;
+  /** Suggested by the app and not touched yet. */
+  seed?: true;
+}
+
+/** One person's in-progress log of one planned day. Removed when finished or discarded. */
+export interface WorkoutLog {
+  startedAt: string;
+  sets: Record<string, SetRow[]>; // by item key
+  notes: Record<string, string>;
+  effort: Record<string, Effort>;
+}
+
+/** `${weekKey}/${dayId}/${profileId}` */
+export type LogKey = string;
 
 export interface LoggedSet {
   id: string;
   weight: number;
-  reps: number; // reps, or seconds (for weight_time), or minutes (for cardio)
-  distanceMiles?: number; // for easy steady runs
-  paceNote?: string; // e.g., "10:30/mi" or "Level 6"
+  reps: number;
+  distanceMiles?: number;
+  paceNote?: string;
   completed: boolean;
-}
-
-export interface ActiveExerciseState {
-  instanceId: string;
-  syncSlot?: number;
-  exerciseId: string; // primary fallback ID
-  exerciseIdByProfile: Record<ProfileId, string>;
-  originalExerciseId: string;
-  isDiverged: boolean; // true when Leighton & Kini do different exercises at this slot
-  onlyProfile?: ProfileId; // e.g., Kini-only optional steady cardio finisher
-  tag?: PrescribedExercise['tag'];
-  tagByProfile?: Partial<Record<ProfileId, PrescribedExercise['tag']>>;
-  repsLabel: string;
-  repsLabelByProfile: Record<ProfileId, string>;
-  targetReps: number;
-  targetRepsByProfile: Record<ProfileId, number>;
-  restSeconds: number;
-  coachNote?: Partial<Record<ProfileId, string>>;
-  setsByProfile: Record<ProfileId, LoggedSet[]>;
-  ratingByProfile: Partial<Record<ProfileId, DifficultyRating>>;
-  notesByProfile: Partial<Record<ProfileId, string>>;
-}
-
-export interface ActiveSession {
-  id: string;
-  templateId: string;
-  dayNumber?: number;
-  templateTitle: string;
-  focusTag: WorkoutTemplate['focusTag'];
-  startedAt: string; // ISO
-  isPartnerMode: boolean;
-  primaryProfile: ProfileId;
-  participants: ProfileId[];
-  warmupDone: boolean[];
-  cooldownDone: boolean[];
-  exercises: ActiveExerciseState[];
-  sessionNote: string;
-  runLocation?: 'Gym Treadmill' | 'McCarren Park / Outdoor' | 'East River Waterfront';
+  type?: SetType;
 }
 
 export interface CompletedExerciseLog {
   exerciseId: string;
   exerciseName: string;
-  category: ExerciseCategory;
+  category: string;
   loggingType: LoggingType;
   sets: LoggedSet[];
-  rating?: DifficultyRating;
+  rating?: Effort;
   note?: string;
 }
 
+/** Shape is a superset of what earlier versions stored, so old and new phones read each other's history. */
 export interface CompletedWorkout {
   id: string;
   profileId: ProfileId;
   templateId: string;
   templateTitle: string;
-  focusTag: WorkoutTemplate['focusTag'];
-  date: string; // ISO
+  focusTag: string;
+  date: string; // finished at, ISO
   durationMinutes: number;
   wasPartnerMode: boolean;
   partnerName?: string;
@@ -156,18 +200,29 @@ export interface CompletedWorkout {
   sessionNote?: string;
   runLocation?: string;
   isSample?: boolean;
+  kind?: DayKind;
+  weekKey?: string;
+  dayId?: string;
+}
+
+export interface SharedSettings {
+  /** Max working sets Monday to Friday, or 0 for no limit. */
+  weekdaySets: number;
 }
 
 export interface AppState {
   schemaVersion: number;
-  programStartDate: string; // YYYY-MM-DD
+  // This phone only
   activeProfile: ProfileId;
   theme: ThemeMode;
+  // Shared
+  settings: SharedSettings;
   profiles: Record<ProfileId, ProfileSettings>;
   disabledEquipmentIds: string[];
   customExercises: Record<string, Exercise>;
-  exerciseOverrides: Record<string, string>; // key: `${templateId}::${slot}` -> exerciseId
+  saved: Record<string, SavedWorkout>;
+  recurring: Record<string, RecurringDay>;
+  weeks: Record<string, WeekPlan>;
+  logs: Record<LogKey, WorkoutLog>;
   history: CompletedWorkout[];
-  activeSession: ActiveSession | null;
-  hasSampleData: boolean;
 }

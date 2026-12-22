@@ -1,701 +1,396 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  BarChart3,
-  CheckCircle2,
-  Dumbbell,
-  Home,
-  Moon,
-  Settings,
-  Sun,
-  Trophy,
-  Users,
-} from 'lucide-react';
-import { ActiveWorkoutScreen } from './components/ActiveWorkoutScreen';
-import { LockScreen } from './components/LockScreen';
-import { ProgressScreen } from './components/ProgressScreen';
-import { RestTimer } from './components/RestTimer';
-import { SettingsScreen } from './components/SettingsScreen';
-import { TodayScreen } from './components/TodayScreen';
-import { generateSampleHistory } from './data/sampleData';
-import { getTemplatesForProfile } from './data/workouts';
-import {
-  ActiveSession,
-  AppState,
-  CompletedExerciseLog,
-  CompletedWorkout,
-  Exercise,
-  ExercisePreference,
-  ProfileId,
-  ProfileSettings,
-  ThemeMode,
-  WorkoutTemplate,
-} from './types';
-import { createActiveSession, getAllExercises, getOverrideKey } from './utils/coach';
-import { getDefaultAppState, loadAppState, saveAppState } from './utils/storage';
-import {
-  DEFAULT_SYNC_DB_URL,
-  SYNC_OFF_STATUS,
-  SyncConfig,
-  SyncEngine,
-  SyncStatus,
-  forgetSyncRoomState,
-  isSyncConfigUsable,
-  loadSyncConfig,
-  saveSyncConfig,
-} from './utils/sync';
+import { CalendarDays, ChartNoAxesColumn, ChevronUp, Dumbbell, History, type LucideIcon } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GymContext, usePages, type Gym, type PageSpec, type Tab } from './gym';
+import * as A from './lib/actions';
+import { clock, weekKeyOf } from './lib/dates';
+import { chime, loadPrefs, readJson, writeJson } from './lib/device';
+import { allExercises, itemsFor } from './lib/plan';
+import { liveTotals } from './lib/stats';
+import { getDefaultAppState, hasSavedState, loadAppState, saveAppState, upkeep } from './lib/storage';
+import { isSyncConfigUsable, loadSyncConfig, saveSyncConfig, type SyncConfig } from './lib/sync/config';
+import { SYNC_OFF, SyncEngine, type SyncStatus } from './lib/sync/engine';
+import { afterHold, type Timer } from './lib/timer';
+import { BUILD, isNewer, startUpdates } from './lib/update';
+import { BuildPage } from './screens/AddDay';
+import { DayPage } from './screens/Day';
+import { ExercisePage, ExercisesScreen } from './screens/Exercises';
+import { SummaryPage } from './screens/Finish';
+import { EntryPage, HistoryScreen } from './screens/History';
+import { LockScreen } from './screens/Lock';
+import { PlanScreen } from './screens/Plan';
+import { SettingsPage } from './screens/Settings';
+import { StatsScreen } from './screens/Stats';
+import { WhoScreen } from './screens/Who';
+import { WorkoutPage } from './screens/Workout';
+import type { AppState, LogKey, ProfileId } from './types';
+import { Toasts, useNow, useToasts } from './ui/bits';
 
-type TabId = 'today' | 'workout' | 'progress' | 'settings';
+const UI_KEY = 'gym_club_ui_v1';
+const REST_KEY = 'gym_club_rest_v1';
 
-interface TimerState {
-  remaining: number;
-  total: number;
-  exerciseName: string;
+type OpenWorkout = Extract<PageSpec, { t: 'workout' }>;
+interface SavedUi {
+  tab: Tab;
+  workout: OpenWorkout | null;
 }
 
-interface FinishSummary {
-  title: string;
-  durationMinutes: number;
-  wasPartnerMode: boolean;
-  savedForNames: string[];
-  totalSetsCompleted: number;
-}
-
-export function App() {
-  const [state, setState] = useState<AppState>(() => loadAppState());
-  const [activeTab, setActiveTab] = useState<TabId>('today');
-  const [restTimer, setRestTimer] = useState<TimerState | null>(null);
-  const [finishSummary, setFinishSummary] = useState<FinishSummary | null>(null);
-  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>(SYNC_OFF_STATUS);
-  const syncRef = useRef<SyncEngine | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
-
-  // Persist state to localStorage
-  useEffect(() => {
-    saveAppState(state);
-  }, [state]);
-
-  // Live sync engine (only when configured + enabled on this device)
-  useEffect(() => {
-    if (!isSyncConfigUsable(syncConfig)) {
-      setSyncStatus(SYNC_OFF_STATUS);
-      return;
-    }
-    const engine = new SyncEngine({
-      config: syncConfig,
-      getDefaults: getDefaultAppState,
-      onRemoteChange: () => setState((prev) => engine.rebuild(prev)),
-      onStatus: setSyncStatus,
-    });
-    syncRef.current = engine;
-    engine.start(stateRef.current);
-    setState((prev) => engine.rebuild(prev));
-    return () => {
-      engine.stop();
-      if (syncRef.current === engine) syncRef.current = null;
-    };
-  }, [syncConfig]);
-
-  // Every committed local change goes to the sync engine (no-op for remote-applied changes)
-  useEffect(() => {
-    syncRef.current?.ingestLocal(state);
-  }, [state]);
-
-  // Switching profile on this phone may join a partner session started on the other phone
-  useEffect(() => {
-    const engine = syncRef.current;
-    if (engine) setState((prev) => engine.rebuild(prev));
-  }, [state.activeProfile]);
-
-  const handleSaveSyncConfig = (next: SyncConfig) => {
+export const App: React.FC = () => {
+  const [config, setConfig] = useState<SyncConfig>(loadSyncConfig);
+  const [isNew, setIsNew] = useState(() => !hasSavedState());
+  const save = (next: SyncConfig) => {
     saveSyncConfig(next);
-    setSyncConfig(next);
+    setConfig(next);
   };
-
-  const handleUnlocked = (room: string, dbUrl: string) => {
-    handleSaveSyncConfig({
-      enabled: true,
-      dbUrl: dbUrl || DEFAULT_SYNC_DB_URL,
-      room,
-      auth: '',
-    });
-  };
-
-  const handleLockApp = () => {
-    handleSaveSyncConfig({
-      enabled: false,
-      dbUrl: syncConfig.dbUrl || DEFAULT_SYNC_DB_URL,
-      room: '',
-      auth: '',
-    });
-  };
-
-  const handleSyncNow = () => {
-    syncRef.current?.reconnect();
-  };
-
-  // Apply theme & active profile color attributes to HTML root
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', state.theme);
-    document.documentElement.setAttribute('data-profile', state.activeProfile);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', state.theme === 'dark' ? '#0f0f12' : '#f6f5f0');
-    }
-  }, [state.theme, state.activeProfile]);
-
-  const handleSetProfile = (profileId: ProfileId) => {
-    setState((prev) => ({ ...prev, activeProfile: profileId }));
-  };
-
-  const handleToggleTheme = () => {
-    setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }));
-  };
-
-  const handleSetTheme = (theme: ThemeMode) => {
-    setState((prev) => ({ ...prev, theme }));
-  };
-
-  const handleStartWorkout = (template: WorkoutTemplate, isPartnerMode: boolean) => {
-    const newSession = createActiveSession(
-      template,
-      state.activeProfile,
-      isPartnerMode,
-      state.profiles,
-      state.history,
-      state.disabledEquipmentIds,
-      state.customExercises,
-      state.exerciseOverrides
-    );
-    setState((prev) => ({ ...prev, activeSession: newSession }));
-    setActiveTab('workout');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleUpdateSession = (nextSession: ActiveSession) => {
-    setState((prev) => ({ ...prev, activeSession: nextSession }));
-  };
-
-  const handleFinishSession = () => {
-    const session = state.activeSession;
-    if (!session) return;
-
-    const durationMinutes = Math.max(
-      1,
-      Math.round((Date.now() - new Date(session.startedAt).getTime()) / 60000)
-    );
-    const finishedAt = new Date().toISOString();
-
-    const newCompletedWorkouts: CompletedWorkout[] = [];
-    const nextProfiles = { ...state.profiles };
-    let grandTotalCompletedSets = 0;
-
-    const allExercises = getAllExercises(state.customExercises);
-    for (const participantId of session.participants) {
-      const exerciseLogs: CompletedExerciseLog[] = session.exercises
-        .filter((exState) => !exState.onlyProfile || exState.onlyProfile === participantId)
-        .map((exState) => {
-          const exId = exState.exerciseIdByProfile?.[participantId] || exState.exerciseId;
-          const exDef = allExercises[exId];
-          const sets = exState.setsByProfile[participantId] || [];
-          const anyChecked = sets.some((s) => s.completed);
-          const normalizedSets = anyChecked
-            ? sets
-            : sets.map((s) => ({ ...s, completed: true }));
-          grandTotalCompletedSets += normalizedSets.filter((s) => s.completed).length;
-
-          return {
-            exerciseId: exId,
-            exerciseName: exDef?.name || exId,
-            category: exDef?.category || 'strength',
-            loggingType: exDef?.loggingType || 'weight_reps',
-            sets: normalizedSets,
-            rating: exState.ratingByProfile[participantId],
-            note: exState.notesByProfile[participantId],
-          };
-        });
-
-      const partnerId: ProfileId = participantId === 'leighton' ? 'kini' : 'leighton';
-
-      newCompletedWorkouts.push({
-        // Deterministic per session+person, so if both phones tap Finish on a shared
-        // (synced) session the entries merge instead of duplicating.
-        id: `workout-${participantId}-${session.id}`,
-        profileId: participantId,
-        templateId: session.templateId,
-        templateTitle: session.templateTitle,
-        focusTag: session.focusTag,
-        date: finishedAt,
-        durationMinutes,
-        wasPartnerMode: session.isPartnerMode,
-        partnerName: session.isPartnerMode ? state.profiles[partnerId].name : undefined,
-        exercises: exerciseLogs,
-        sessionNote: session.sessionNote.trim() || undefined,
-        runLocation: session.runLocation,
-      });
-
-      // Advance this participant's flexible 5-day rotation pointer (stays in sync across Leighton & Kini!)
-      const rotation = getTemplatesForProfile(participantId);
-      const matchedIdx =
-        session.dayNumber && session.dayNumber >= 1 && session.dayNumber <= rotation.length
-          ? session.dayNumber - 1
-          : rotation.findIndex((t) => t.id === session.templateId);
-      const currentIdx = nextProfiles[participantId].nextRotationIndex;
-      const nextIdx =
-        matchedIdx >= 0
-          ? (matchedIdx + 1) % rotation.length
-          : (currentIdx + 1) % rotation.length;
-
-      nextProfiles[participantId] = {
-        ...nextProfiles[participantId],
-        nextRotationIndex: nextIdx,
-      };
-    }
-
-    const newIds = new Set(newCompletedWorkouts.map((w) => w.id));
-    setState((prev) => ({
-      ...prev,
-      profiles: nextProfiles,
-      history: [...newCompletedWorkouts, ...prev.history.filter((w) => !newIds.has(w.id))],
-      activeSession: null,
-    }));
-    setRestTimer(null);
-    setFinishSummary({
-      title: session.templateTitle,
-      durationMinutes,
-      wasPartnerMode: session.isPartnerMode,
-      savedForNames: session.participants.map((p) => state.profiles[p].name),
-      totalSetsCompleted: grandTotalCompletedSets,
-    });
-    setActiveTab('progress');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleDiscardSession = () => {
-    setState((prev) => ({ ...prev, activeSession: null }));
-    setRestTimer(null);
-    setActiveTab('today');
-  };
-
-  const handleStartRestTimer = useCallback((seconds: number, exerciseName: string) => {
-    setRestTimer({ remaining: seconds, total: seconds, exerciseName });
-  }, []);
-
-  const handleTimerTick = useCallback(() => {
-    setRestTimer((prev) => {
-      if (!prev) return null;
-      return { ...prev, remaining: Math.max(0, prev.remaining - 1) };
-    });
-  }, []);
-
-  const handleAddRestSeconds = useCallback((delta: number) => {
-    setRestTimer((prev) => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        remaining: Math.max(0, prev.remaining + delta),
-        total: Math.max(prev.total, prev.remaining + delta),
-      };
-    });
-  }, []);
-
-  const handleUpdateProfile = (profileId: ProfileId, updates: Partial<ProfileSettings>) => {
-    setState((prev) => ({
-      ...prev,
-      profiles: {
-        ...prev.profiles,
-        [profileId]: {
-          ...prev.profiles[profileId],
-          ...updates,
-        },
-      },
-    }));
-  };
-
-  const handleToggleEquipment = (equipmentId: string) => {
-    setState((prev) => {
-      const exists = prev.disabledEquipmentIds.includes(equipmentId);
-      return {
-        ...prev,
-        disabledEquipmentIds: exists
-          ? prev.disabledEquipmentIds.filter((id) => id !== equipmentId)
-          : [...prev.disabledEquipmentIds, equipmentId],
-      };
-    });
-  };
-
-  const handleCreateExercise = (exercise: Exercise) => {
-    setState((prev) => ({
-      ...prev,
-      customExercises: {
-        ...prev.customExercises,
-        [exercise.id]: exercise,
-      },
-    }));
-  };
-
-  const handleDeleteCustomExercise = (exerciseId: string) => {
-    setState((prev) => {
-      const nextCustom = { ...prev.customExercises };
-      delete nextCustom[exerciseId];
-      const nextOverrides: Record<string, string> = {};
-      for (const [k, v] of Object.entries(prev.exerciseOverrides)) {
-        if (v !== exerciseId) nextOverrides[k] = v;
-      }
-      return {
-        ...prev,
-        customExercises: nextCustom,
-        exerciseOverrides: nextOverrides,
-      };
-    });
-  };
-
-  const handleSetExercisePreference = (
-    profileId: ProfileId,
-    exerciseId: string,
-    preference: ExercisePreference | undefined
-  ) => {
-    setState((prev) => {
-      const currentPrefs = { ...(prev.profiles[profileId].exercisePreferences || {}) };
-      if (!preference) {
-        delete currentPrefs[exerciseId];
-      } else {
-        currentPrefs[exerciseId] = preference;
-      }
-      return {
-        ...prev,
-        profiles: {
-          ...prev.profiles,
-          [profileId]: {
-            ...prev.profiles[profileId],
-            exercisePreferences: currentPrefs,
-          },
-        },
-      };
-    });
-  };
-
-  const handleSetExerciseOverride = (
-    templateId: string,
-    slot: number,
-    exerciseId: string | null
-  ) => {
-    const key = getOverrideKey(templateId, slot);
-    setState((prev) => {
-      const nextOverrides = { ...prev.exerciseOverrides };
-      if (!exerciseId) {
-        delete nextOverrides[key];
-      } else {
-        nextOverrides[key] = exerciseId;
-      }
-      return {
-        ...prev,
-        exerciseOverrides: nextOverrides,
-      };
-    });
-  };
-
-  const handleClearAllOverrides = () => {
-    setState((prev) => ({ ...prev, exerciseOverrides: {} }));
-  };
-
-  const handleLoadSampleData = () => {
-    setState((prev) => {
-      const withoutOldSamples = prev.history.filter((w) => !w.isSample);
-      return {
-        ...prev,
-        history: [...withoutOldSamples, ...generateSampleHistory()],
-        hasSampleData: true,
-      };
-    });
-  };
-
-  const handleClearSampleData = () => {
-    setState((prev) => ({
-      ...prev,
-      history: prev.history.filter((w) => !w.isSample),
-      hasSampleData: false,
-    }));
-  };
-
-  const handleDeleteWorkout = (workoutId: string) => {
-    setState((prev) => {
-      const nextHistory = prev.history.filter((w) => w.id !== workoutId);
-      return {
-        ...prev,
-        history: nextHistory,
-        hasSampleData: nextHistory.some((w) => w.isSample),
-      };
-    });
-  };
-
-  const handleImportState = (nextState: AppState) => {
-    if (!syncRef.current) forgetSyncRoomState();
-    setState(nextState);
-  };
-
-  const handleResetAll = () => {
-    if (!syncRef.current) forgetSyncRoomState();
-    setState(getDefaultAppState());
-    setRestTimer(null);
-    setActiveTab('today');
-  };
-
-  if (!isSyncConfigUsable(syncConfig)) {
+  if (!isSyncConfigUsable(config)) return <LockScreen dbUrl={config.dbUrl} onUnlocked={(room) => save({ ...config, enabled: true, room, auth: '' })} />;
+  if (isNew) {
     return (
-      <LockScreen
-        dbUrl={syncConfig.dbUrl || DEFAULT_SYNC_DB_URL}
-        onUnlocked={handleUnlocked}
+      <WhoScreen
+        state={getDefaultAppState()}
+        onPick={(activeProfile) => {
+          saveAppState({ ...getDefaultAppState(), activeProfile });
+          setIsNew(false);
+        }}
       />
     );
   }
+  return <Club key={`${config.dbUrl}|${config.room}`} config={config} onConfig={save} />;
+};
 
+const TABS: { id: Tab; label: string; Icon: LucideIcon; Screen: React.FC }[] = [
+  { id: 'plan', label: 'Plan', Icon: CalendarDays, Screen: PlanScreen },
+  { id: 'history', label: 'History', Icon: History, Screen: HistoryScreen },
+  { id: 'exercises', label: 'Exercises', Icon: Dumbbell, Screen: ExercisesScreen },
+  { id: 'stats', label: 'Stats', Icon: ChartNoAxesColumn, Screen: StatsScreen },
+];
+
+const openLogs = (state: AppState, pid: ProfileId): LogKey[] =>
+  Object.keys(state.logs)
+    .filter((k) => A.parseLogKey(k).pid === pid)
+    .sort((a, b) => (state.logs[a].startedAt < state.logs[b].startedAt ? 1 : -1));
+
+/** The app once a phone is unlocked. Owns the shared state, sync and updates. */
+const Club: React.FC<{ config: SyncConfig; onConfig: (c: SyncConfig) => void }> = ({ config, onConfig }) => {
+  const [first] = useState(() => upkeep(loadAppState()));
+  const [state, setState] = useState<AppState>(first.state);
+  const latest = useRef(state);
+  const engine = useRef<SyncEngine | null>(null);
+  const [status, setStatus] = useState<SyncStatus>(SYNC_OFF);
+  const { toast, show, hide } = useToasts();
+
+  // ---------- State ----------
+
+  const saveTimer = useRef(0);
+  const saveNow = useCallback(() => {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = 0;
+    saveAppState(latest.current);
+  }, []);
+
+  const act = useCallback<Gym['act']>(
+    (fn) => {
+      const next = fn(latest.current);
+      if (next !== latest.current) {
+        latest.current = next;
+        setState(next);
+        engine.current?.ingestLocal(next);
+        if (!saveTimer.current) saveTimer.current = window.setTimeout(saveNow, 400);
+      }
+      return next;
+    },
+    [saveNow]
+  );
+
+  useEffect(() => {
+    saveNow();
+    const onHide = () => document.visibilityState === 'hidden' && saveNow();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', saveNow);
+      saveNow();
+    };
+  }, [saveNow]);
+
+  // ---------- Housekeeping: new week, forgotten workouts ----------
+
+  const [week, setWeek] = useState(() => weekKeyOf());
+  const announce = useCallback(
+    (closed: ReturnType<typeof upkeep>['closed']) => {
+      if (closed.length) show(closed.length === 1 ? `${closed[0].templateTitle} was still open, so it was saved` : `${closed.length} workouts were still open, so they were saved`, { ms: 6000 });
+    },
+    [show]
+  );
+  useEffect(() => {
+    announce(first.closed);
+    const tend = () => {
+      if (document.visibilityState !== 'visible') return;
+      let closed: ReturnType<typeof upkeep>['closed'] = [];
+      act((s) => {
+        const res = upkeep(s);
+        closed = res.closed;
+        return res.state;
+      });
+      announce(closed);
+      setWeek(weekKeyOf());
+    };
+    document.addEventListener('visibilitychange', tend);
+    const id = window.setInterval(tend, 10 * 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', tend);
+      window.clearInterval(id);
+    };
+  }, [act, announce, first]);
+
+  // ---------- Pages ----------
+
+  const [saved] = useState(() => readJson<SavedUi>(UI_KEY));
+  const [tab, setTabState] = useState<Tab>(saved?.tab && TABS.some((t) => t.id === saved.tab) ? saved.tab : 'plan');
+  const resume = saved?.workout && state.logs[A.logKey(saved.workout.week, saved.workout.day, state.activeProfile)] ? [saved.workout] : [];
+  const { stack, push, back, replace } = usePages(resume);
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    window.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    writeJson(UI_KEY, { tab, workout: stack.find((p): p is OpenWorkout => p.t === 'workout') ?? null } satisfies SavedUi);
+  }, [tab, stack]);
+
+  // ---------- Sync ----------
+
+  useEffect(() => {
+    const e = new SyncEngine({
+      config,
+      getDefaults: getDefaultAppState,
+      onRemoteChange: () => act((s) => e.rebuild(s)),
+      onStatus: setStatus,
+      who: latest.current.activeProfile,
+      build: BUILD,
+    });
+    engine.current = e;
+    e.start(latest.current);
+    act((s) => e.rebuild(s));
+    return () => {
+      e.stop();
+      engine.current = null;
+    };
+  }, [config, act]);
+  const me = state.activeProfile;
+  useEffect(() => engine.current?.setWho(me), [me]);
+
+  // ---------- App updates ----------
+
+  const [update, setUpdate] = useState<(() => void) | null>(null);
+  const updates = useRef<ReturnType<typeof startUpdates> | null>(null);
+  const open = useRef(stack);
+  open.current = stack;
+  useEffect(() => {
+    const u = startUpdates({
+      // Never reload in the middle of a workout, or of typing something.
+      busy: () =>
+        openLogs(latest.current, latest.current.activeProfile).length > 0 ||
+        open.current.some((p) => p.t === 'workout' || p.t === 'build') ||
+        document.querySelector('.scrim') !== null ||
+        Boolean(document.activeElement?.matches('input, textarea')),
+      onReady: (apply) => setUpdate(() => apply),
+    });
+    updates.current = u;
+    return u.stop;
+  }, []);
+  const newestPeer = status.peers.reduce((b, p) => (p.build > b ? p.build : b), '');
+  useEffect(() => {
+    if (isNewer(newestPeer, BUILD)) updates.current?.check(); // the other phone already has a newer version
+  }, [newestPeer]);
+
+  // ---------- Rest and timed sets ----------
+
+  const [rest, setRest] = useState<Timer | null>(() => {
+    const t = readJson<Timer>(REST_KEY);
+    return t && (t.hold || t.endsAt > Date.now()) ? t : null;
+  });
+  /** A timed set ended at `at`: on to the other side, or check it off and rest. */
+  const holdEnded = useCallback(
+    (t: Timer, at: number) => {
+      const h = t.hold!;
+      const { next, did } = afterHold(t, at);
+      if (did === undefined) return setRest(next);
+      const key = A.logKey(h.week, h.day, h.pid);
+      const log = act((s) => A.logHold(s, key, h.k, h.id, did)).logs[key];
+      const more = Object.values(log?.sets ?? {}).some((rows) => rows.some((r) => !r.done && r.type !== 'w'));
+      setRest(more && loadPrefs().autoRest ? next : null);
+    },
+    [act]
+  );
+  useEffect(() => {
+    writeJson(REST_KEY, rest?.over ? null : rest);
+    if (!rest) return;
+    if (rest.over) {
+      const id = window.setTimeout(() => setRest(null), 8000);
+      return () => window.clearTimeout(id);
+    }
+    const end = () => {
+      if (Date.now() < rest.endsAt) return;
+      // Woken up long after it ran out: no need to ring.
+      const late = Date.now() - rest.endsAt > 3000;
+      if (!late) chime(loadPrefs().sound);
+      if (rest.hold) holdEnded(rest, rest.endsAt);
+      else setRest(late ? null : { ...rest, over: true });
+    };
+    const id = window.setTimeout(end, Math.max(0, rest.endsAt - Date.now()) + 30);
+    document.addEventListener('visibilitychange', end);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener('visibilitychange', end);
+    };
+  }, [rest, holdEnded]);
+
+  // ---------- Looks ----------
+
+  const accent = state.profiles[me].accent;
+  useEffect(() => {
+    const light = window.matchMedia('(prefers-color-scheme: light)');
+    const paint = () => {
+      const theme = state.theme === 'system' ? (light.matches ? 'light' : 'dark') : state.theme;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.accent = accent;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+    };
+    paint();
+    light.addEventListener('change', paint);
+    return () => light.removeEventListener('change', paint);
+  }, [state.theme, accent]);
+
+  const all = allExercises(state.customExercises);
+  const gym = useMemo<Gym>(
+    () => ({
+      state,
+      all,
+      me,
+      week,
+      act,
+      push,
+      back,
+      replace,
+      setTab,
+      toast: show,
+      rest,
+      setRest,
+      endHold: () => rest?.hold && holdEnded(rest, Date.now()),
+      sync: {
+        status,
+        config,
+        refresh: () => {
+          engine.current?.refresh();
+          updates.current?.check();
+        },
+        lock: () => onConfig({ ...config, enabled: false, room: '', auth: '' }),
+        saveUrl: (dbUrl) => onConfig({ ...config, dbUrl }),
+      },
+      update,
+      replaceState: (next) => act((s) => upkeep({ ...next, activeProfile: s.activeProfile, theme: s.theme }).state),
+    }),
+    [state, all, me, week, act, push, back, replace, setTab, show, rest, holdEnded, status, config, onConfig, update]
+  );
+
+  const Screen = TABS.find((t) => t.id === tab)!.Screen;
+  const mine = openLogs(state, me)[0];
+  const covered = stack.length > 0;
   return (
-    <div className="app-shell">
-      <div className="app-glow" />
-
-      {/* Top Sticky Bar */}
-      <header className="top-header">
-        <div className="brand-block">
-          <div className="brand-title">
-            <span className="brand-dot" />
-            GYM CLUB
-          </div>
-          <div className="brand-sub">
-            Leighton & Kini
-            {syncStatus.kind !== 'off' && (
-              <span
-                title={`Live sync: ${syncStatus.kind}${syncStatus.pending ? ` (${syncStatus.pending} pending)` : ''}`}
-                aria-label={`Live sync ${syncStatus.kind}`}
-                style={{
-                  display: 'inline-block',
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  marginLeft: 6,
-                  verticalAlign: 'middle',
-                  background:
-                    syncStatus.kind === 'connected'
-                      ? 'var(--success)'
-                      : syncStatus.kind === 'error'
-                        ? 'var(--danger)'
-                        : 'var(--warn)',
-                }}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="header-right">
-          <div className="profile-switcher" role="group" aria-label="Switch profile">
-            <button
-              type="button"
-              className={`profile-pill ${state.activeProfile === 'leighton' ? 'active-leighton' : ''}`}
-              onClick={() => handleSetProfile('leighton')}
-            >
-              Leighton
+    <GymContext.Provider value={gym}>
+      <Covered when={covered}>
+        <main className={`app${mine ? ' with-dock' : ''}`}>
+          {status.kind === 'denied' && (
+            <button type="button" className="banner" onClick={gym.sync.lock}>
+              The password was changed. Tap to unlock with the new one.
             </button>
-            <button
-              type="button"
-              className={`profile-pill ${state.activeProfile === 'kini' ? 'active-kini' : ''}`}
-              onClick={() => handleSetProfile('kini')}
-            >
-              Kini
-            </button>
+          )}
+          <Screen key={tab} />
+        </main>
+        {mine && <InProgress logKey={mine} />}
+        <nav className="tabs" aria-label="Main">
+          <div>
+            {TABS.map(({ id, label, Icon }) => (
+              <button key={id} type="button" className="tab" aria-current={id === tab ? 'page' : undefined} onClick={() => setTab(id)}>
+                <Icon size={22} />
+                {label}
+              </button>
+            ))}
           </div>
+        </nav>
+      </Covered>
+      {stack.map((p, i) => (
+        <Covered key={`${i}-${pageKey(p)}`} when={i < stack.length - 1}>
+          <PageView page={p} />
+        </Covered>
+      ))}
+      <Toasts toast={toast} onHide={hide} raised={Boolean(mine) && !covered} />
+    </GymContext.Provider>
+  );
+};
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={handleToggleTheme}
-            aria-label={state.theme === 'dark' ? 'Switch to Bright Studio Light Mode' : 'Switch to Dark Mode'}
-            title={state.theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {state.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-        </div>
-      </header>
+/** Keeps what is behind the top page out of reach of taps, Tab and screen readers. */
+const Covered: React.FC<{ when: boolean; children: React.ReactNode }> = ({ when, children }) => <div {...(when ? { inert: '' } : {})}>{children}</div>;
 
-      {/* Main Content Area */}
-      <main className="main-content">
-        {activeTab === 'today' && (
-          <TodayScreen
-            activeProfile={state.activeProfile}
-            profiles={state.profiles}
-            history={state.history}
-            activeSession={state.activeSession}
-            disabledEquipmentIds={state.disabledEquipmentIds}
-            customExercises={state.customExercises}
-            exerciseOverrides={state.exerciseOverrides}
-            onStartWorkout={handleStartWorkout}
-            onResumeWorkout={() => setActiveTab('workout')}
-            onCreateExercise={handleCreateExercise}
-            onSetExerciseOverride={handleSetExerciseOverride}
-            onSetExercisePreference={handleSetExercisePreference}
-          />
+const pageKey = (p: PageSpec): string => {
+  switch (p.t) {
+    case 'day':
+    case 'workout':
+      return `${p.t}-${p.week}-${p.day}`;
+    case 'summary':
+      return `summary-${p.ids.join()}`;
+    case 'exercise':
+    case 'entry':
+      return `${p.t}-${p.id}`;
+    default:
+      return p.t;
+  }
+};
+
+const PageView: React.FC<{ page: PageSpec }> = ({ page: p }) => {
+  switch (p.t) {
+    case 'day':
+      return <DayPage week={p.week} dayId={p.day} />;
+    case 'workout':
+      return <WorkoutPage week={p.week} dayId={p.day} who={p.who} />;
+    case 'summary':
+      return <SummaryPage ids={p.ids} />;
+    case 'exercise':
+      return <ExercisePage id={p.id} who={p.who} />;
+    case 'entry':
+      return <EntryPage id={p.id} />;
+    case 'build':
+      return <BuildPage week={p.week} who={p.who} />;
+    case 'settings':
+      return <SettingsPage />;
+  }
+};
+
+/** Your open workout, one tap away from any tab. */
+const InProgress: React.FC<{ logKey: LogKey }> = ({ logKey }) => {
+  const { state, all, rest, push } = React.useContext(GymContext)!;
+  const now = useNow(1000);
+  const { weekKey, dayId, pid } = A.parseLogKey(logKey);
+  const day = state.weeks[weekKey]?.days[dayId];
+  const log = state.logs[logKey];
+  if (!day || !log) return null;
+  const items = itemsFor(day, pid);
+  const t = liveTotals(log, (k) => all[day.items[k]?.ids[pid] ?? ''], items.map((it) => it.k));
+  return (
+    <div className="mini">
+      <button type="button" className="row" onClick={() => push({ t: 'workout', week: weekKey, day: dayId })} aria-label={`Back to ${day.title}`}>
+        <span className="main">
+          <span className="title clip" style={{ display: 'block' }}>
+            {day.title}
+          </span>
+          <span className="sub num" style={{ display: 'block' }}>
+            {clock((now - new Date(log.startedAt).getTime()) / 1000)}, {t.done} of {t.total} sets
+          </span>
+        </span>
+        {rest && (rest.over || rest.endsAt > now) && (
+          <span className="accent strong num">{rest.over ? 'Rest is over' : `${rest.hold ? rest.label : 'Rest'} ${clock(Math.ceil((rest.endsAt - now) / 1000))}`}</span>
         )}
-
-        {activeTab === 'workout' && (
-          <ActiveWorkoutScreen
-            session={state.activeSession}
-            activeProfile={state.activeProfile}
-            profiles={state.profiles}
-            history={state.history}
-            disabledEquipmentIds={state.disabledEquipmentIds}
-            customExercises={state.customExercises}
-            onUpdateSession={handleUpdateSession}
-            onFinishSession={handleFinishSession}
-            onDiscardSession={handleDiscardSession}
-            onStartRestTimer={handleStartRestTimer}
-            onGoToToday={() => setActiveTab('today')}
-            onCreateExercise={handleCreateExercise}
-            onSetExerciseOverride={handleSetExerciseOverride}
-            onSetExercisePreference={handleSetExercisePreference}
-          />
-        )}
-
-        {activeTab === 'progress' && (
-          <ProgressScreen
-            activeProfile={state.activeProfile}
-            profiles={state.profiles}
-            history={state.history}
-            customExercises={state.customExercises}
-            hasSampleData={state.hasSampleData}
-            onLoadSampleData={handleLoadSampleData}
-            onClearSampleData={handleClearSampleData}
-            onDeleteWorkout={handleDeleteWorkout}
-          />
-        )}
-
-        {activeTab === 'settings' && (
-          <SettingsScreen
-            state={state}
-            onUpdateProfile={handleUpdateProfile}
-            onToggleEquipment={handleToggleEquipment}
-            onSetTheme={handleSetTheme}
-            onSetExercisePreference={handleSetExercisePreference}
-            onDeleteCustomExercise={handleDeleteCustomExercise}
-            onClearAllOverrides={handleClearAllOverrides}
-            onLoadSampleData={handleLoadSampleData}
-            onClearSampleData={handleClearSampleData}
-            onImportState={handleImportState}
-            onResetAll={handleResetAll}
-            syncConfig={syncConfig}
-            syncStatus={syncStatus}
-            onSaveSyncConfig={handleSaveSyncConfig}
-            onSyncNow={handleSyncNow}
-            onLockApp={handleLockApp}
-          />
-        )}
-      </main>
-
-      {/* Floating Rest Timer */}
-      {restTimer && (
-        <RestTimer
-          remainingSeconds={restTimer.remaining}
-          totalSeconds={restTimer.total}
-          exerciseName={restTimer.exerciseName}
-          onAddSeconds={handleAddRestSeconds}
-          onDismiss={() => setRestTimer(null)}
-          onTick={handleTimerTick}
-        />
-      )}
-
-      {/* Celebratory Workout Complete Modal */}
-      {finishSummary && (
-        <div className="sheet-backdrop" onClick={() => setFinishSummary(null)}>
-          <div className="sheet-panel" style={{ textAlign: 'center', alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                width: 60,
-                height: 60,
-                borderRadius: 20,
-                background: finishSummary.wasPartnerMode
-                  ? 'linear-gradient(135deg, var(--lime), var(--coral))'
-                  : 'var(--accent)',
-                color: '#111114',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Trophy size={30} />
-            </div>
-
-            <div>
-              <h3 className="section-title" style={{ fontSize: 22 }}>
-                Workout Crushed!
-              </h3>
-              <p className="small muted" style={{ margin: '4px 0 0' }}>
-                {finishSummary.title}
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <span className="pill pill-accent">
-                <CheckCircle2 size={12} /> {finishSummary.totalSetsCompleted} sets logged
-              </span>
-              <span className="pill">{finishSummary.durationMinutes} min</span>
-              {finishSummary.wasPartnerMode && (
-                <span className="pill pill-partner">
-                  <Users size={12} /> Saved to Leighton & Kini!
-                </span>
-              )}
-            </div>
-
-            <p className="xsmall muted" style={{ margin: '2px 0 4px', maxWidth: 320 }}>
-              Your smart coach has updated your next rotation and dialed in next session’s weights based on your feedback.
-            </p>
-
-            <button className="btn-primary" onClick={() => setFinishSummary(null)}>
-              View Progress & PRs
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Sticky Bottom Navigation Bar */}
-      <nav className="bottom-nav" aria-label="Main navigation">
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'today' ? 'active' : ''}`}
-          onClick={() => setActiveTab('today')}
-        >
-          <Home size={20} />
-          <span>Today</span>
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'workout' ? 'active' : ''}`}
-          onClick={() => setActiveTab('workout')}
-        >
-          <Dumbbell size={20} />
-          <span>Workout</span>
-          {state.activeSession && <span className="nav-badge-dot" />}
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'progress' ? 'active' : ''}`}
-          onClick={() => setActiveTab('progress')}
-        >
-          <BarChart3 size={20} />
-          <span>Progress</span>
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-          onClick={() => setActiveTab('settings')}
-        >
-          <Settings size={20} />
-          <span>Settings</span>
-        </button>
-      </nav>
+        <ChevronUp size={22} className="chev" aria-hidden="true" />
+      </button>
     </div>
   );
-}
-
-export default App;
+};

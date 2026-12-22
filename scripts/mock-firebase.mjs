@@ -7,6 +7,8 @@
  *   PUT    /<path>.json                       -> set value
  *   PATCH  /<path>.json                       -> multi-path update (keys may contain '/')
  *   DELETE /<path>.json                       -> remove
+ *   POST with ?x-http-method-override=PATCH   -> same as PATCH, without a CORS preflight
+ *   GET with orderBy="$key"&startAt=&endAt=   -> key range
  * Supports ?auth=<token> (required when started with --auth) and ?print=silent.
  *
  * CLI:  node scripts/mock-firebase.mjs [--port 9000] [--auth secret] [--latency 0]
@@ -39,7 +41,7 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
   let root = null;
   const listeners = new Set();
   const blocked = new Set();
-  const stats = { requests: 0, writes: 0, streams: 0 };
+  const stats = { requests: 0, writes: 0, streams: 0, bytes: 0 };
 
   const getAt = (segs) => {
     let node = root;
@@ -91,6 +93,25 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
     }
   };
 
+  /** Real Firebase sends one patch per listener, with only the part that listener can see. */
+  const notifyPatch = (at, body) => {
+    for (const l of listeners) {
+      if (isPrefix(l.path, at)) {
+        send(l, 'patch', { path: '/' + at.slice(l.path.length).join('/'), data: body });
+      } else if (isPrefix(at, l.path)) {
+        const rel = l.path.slice(at.length).join('/');
+        if (Object.keys(body).some((k) => k === rel || rel.startsWith(`${k}/`))) {
+          send(l, 'put', { path: '/', data: getAt(l.path) });
+          continue;
+        }
+        const mine = Object.entries(body)
+          .filter(([k]) => k.startsWith(`${rel}/`))
+          .map(([k, v]) => [k.slice(rel.length + 1), v]);
+        if (mine.length) send(l, 'patch', { path: '/', data: Object.fromEntries(mine) });
+      }
+    }
+  };
+
   const cors = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,PUT,PATCH,POST,DELETE,OPTIONS',
@@ -129,6 +150,7 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
       return;
     }
     const segs = parsePath(url.pathname);
+    const method = req.method === 'POST' ? url.searchParams.get('x-http-method-override') || 'POST' : req.method;
     const silent = url.searchParams.get('print') === 'silent';
 
     try {
@@ -158,12 +180,23 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
         return;
       }
       if (req.method === 'GET') {
+        let value = getAt(segs);
+        const quoted = (name) => JSON.parse(url.searchParams.get(name) || 'null');
+        if (quoted('orderBy') === '$key' && value && typeof value === 'object') {
+          const from = quoted('startAt');
+          const to = quoted('endAt');
+          value = Object.fromEntries(Object.entries(value).filter(([k]) => (from === null || k >= from) && (to === null || k <= to)));
+        }
+        if (url.searchParams.get('shallow') === 'true' && value && typeof value === 'object') {
+          value = Object.fromEntries(Object.keys(value).map((k) => [k, true]));
+        }
+        stats.bytes += JSON.stringify(value).length;
         res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(getAt(segs)));
+        res.end(JSON.stringify(value));
         return;
       }
-      if (req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') {
-        const raw = req.method === 'DELETE' ? 'null' : await readBody(req);
+      if (method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+        const raw = method === 'DELETE' ? 'null' : await readBody(req);
         let body;
         try {
           body = JSON.parse(raw);
@@ -174,7 +207,7 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
         }
         if (latencyMs) await new Promise((r) => setTimeout(r, Math.random() * latencyMs));
         stats.writes++;
-        if (req.method === 'PATCH') {
+        if (method === 'PATCH') {
           if (!body || typeof body !== 'object' || Array.isArray(body)) {
             res.writeHead(400, cors);
             res.end();
@@ -188,9 +221,7 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
             }
             setAt([...segs, ...k.split('/').filter(Boolean)], v);
           }
-          const simple = Object.keys(body).every((k) => !k.includes('/'));
-          if (simple) notify(segs, 'patch', body);
-          else for (const k of Object.keys(body)) notify([...segs, ...k.split('/').filter(Boolean)], 'put');
+          notifyPatch(segs, body);
         } else {
           setAt(segs, body);
           notify(segs, 'put');
@@ -239,7 +270,7 @@ export function createMockFirebase({ auth = '', keepAliveMs = 15000, retryMs = 0
   };
 }
 
-const isMain = import.meta.url === `file://${process.argv[1]}`;
+const isMain = process.argv[1]?.endsWith('mock-firebase.mjs');
 if (isMain) {
   const arg = (name, def) => {
     const i = process.argv.indexOf(`--${name}`);

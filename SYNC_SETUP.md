@@ -1,22 +1,22 @@
-# Password Lock & Automatic Live Sync Setup
+# Password and sync
 
-Gym Club is password-protected and automatically live-syncs across every phone that unlocks it — no database URL or room code to type on either phone.
+Both phones unlock with one shared password. After that they stay unlocked, also without signal, and share the plan, your sets, history and settings. Theme, sounds and whose phone it is stay on each phone.
 
-## How it works (zero secrets in the repo)
-- The app points to `https://gym-club-sync-default-rtdb.firebaseio.com` by default.
-- When you enter the shared password on the lock screen, the app computes `SHA-256("gym-club-v1:" + password)` in the browser and checks access to `/gymclub/<hash>/docs.json` in Firebase Realtime Database.
-- Firebase Security Rules only allow reading/writing that exact `<hash>` path, so Firebase itself verifies the password without storing any secret or hash in this public repository.
-- Once unlocked on a phone, it stays unlocked (including offline in the gym) and syncs sets, workout history, exercise overrides, equipment, and profile settings automatically. Theme and active profile stay per-phone.
+## Set the password
 
-## One-time setup (about 30 seconds)
-1. Open the app (`https://kinileighton.com/gym/`) on your phone or computer.
-2. Type the password you want to share with Kini into the **Enter Password** box.
-3. Tap **First-time setup? Set or change the password** at the bottom of the screen, then tap **Copy Firebase Rules**.
-4. Open [Firebase Console](https://console.firebase.google.com/) → **Build → Realtime Database → Rules**, paste the copied JSON, and click **Publish**.
-5. Go back to the app on **your phone first** and tap **Unlock & Sync** — your existing local workout history uploads automatically.
-6. Give Kini the password. She opens `https://kinileighton.com/gym/`, enters the password once, taps **Unlock & Sync**, and both phones are synced live from then on.
+1. Open https://kinileighton.com/gym/ and type the password you want.
+2. Tap **Set or change the password**, then **Copy rules**.
+3. In the [Firebase console](https://console.firebase.google.com/) go to **Build, Realtime Database, Rules**, paste, and tap **Publish**.
+4. Back in the app, tap **Unlock**. Do this first on the phone that has your history, then on the other one.
 
-## Changing the password later
-1. Tap **Settings → Live Sync → Lock App** on your phone.
-2. Type the new password, expand **First-time setup**, copy the new Firebase Rules, and publish them in Firebase Console.
-3. Unlock on both phones with the new password (the first phone to unlock uploads its history to the new room).
+## Change it later
+
+Tap the cloud at the top of the plan, then **Lock this phone**, and follow the same steps with the new password. The first phone to unlock brings its history along.
+
+## How it stays private
+
+The password never leaves the phone and is not in this repo. The app turns it into `SHA-256("gym-club-v1:" + password)`, which is the name of your room in the database (`gymclub/<hash>/docs`). The rules open that one path and nothing else, so Firebase itself turns away a wrong password.
+
+## If something looks out of date
+
+The cloud at the top of the plan is quiet when all is well and says so when it is not. Tap it to see when the phones last talked, when the other phone was last open, and which version each one runs.
