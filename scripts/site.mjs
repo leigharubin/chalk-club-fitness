@@ -2,9 +2,10 @@
 /**
  * Copies dist/ into the website repo as /gym. Usage: npm run site -- <path to wiener-dash>
  *
- * The files of the version that is live now are kept for one more round: for a few minutes after a push
- * some phones still get the old page from GitHub's cache, and it needs them.
+ * The files of the last three versions stay: for some minutes after a push, phones can still get an older
+ * page from GitHub's cache, and it needs them.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,11 +18,10 @@ if (!site || !fs.existsSync(path.join(site, '.git'))) {
   process.exit(1);
 }
 const gym = path.join(site, 'gym');
-const assetsOf = (dir) => {
-  const page = path.join(dir, 'index.html');
-  return fs.existsSync(page) ? [...fs.readFileSync(page, 'utf8').matchAll(/assets\/([\w.-]+)/g)].map((m) => m[1]) : [];
-};
-const keep = new Set([...assetsOf(gym), ...assetsOf(dist)]);
+const git = (...args) => execFileSync('git', ['-C', site, ...args], { encoding: 'utf8' });
+const published = git('log', '-3', '--format=%H', '--', 'gym/index.html').split('\n').filter(Boolean);
+const pages = [fs.readFileSync(path.join(dist, 'index.html'), 'utf8'), ...published.map((c) => git('show', `${c}:gym/index.html`))];
+const keep = new Set(pages.flatMap((html) => [...html.matchAll(/assets\/([\w.-]+)/g)].map((m) => m[1])));
 
 fs.cpSync(dist, gym, { recursive: true });
 for (const dir of ['assets', 'gifs', 'thumbs']) {
